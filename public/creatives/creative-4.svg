@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#DC2626"/><stop offset="1" stop-color="#F59E0B"/></linearGradient>
+<pattern id="p" width="48" height="48" patternUnits="userSpaceOnUse"><path d="M48 0H0V48" fill="none" stroke="white" stroke-opacity=".08" stroke-width="2"/></pattern></defs>
+<rect width="1920" height="1080" fill="url(#g)"/><rect width="1920" height="1080" fill="url(#p)"/>
+<circle cx="1632" cy="194" r="302" fill="white" fill-opacity=".1"/>
+<circle cx="1824" cy="972" r="238" fill="white" fill-opacity=".08"/>
+<g font-family="Inter, Arial, sans-serif" fill="white">
+<rect x="154" y="86" rx="32" width="259" height="73" fill="white" fill-opacity=".18"/>
+<text x="182" y="137" font-size="34" font-weight="700" letter-spacing="2">TEENDEV</text>
+<text y="491" font-size="63" font-weight="800"><tspan x="154" dy="0">Первая игра</tspan><tspan x="154" dy="97">за 8 занятий</tspan></text>
+<text x="154" y="950" font-size="32" fill-opacity=".75">Заглушка · YouTube · замените на свою картинку</text>
+</g></svg>

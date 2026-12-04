@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080" viewBox="0 0 1080 1080">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#16A34A"/><stop offset="1" stop-color="#0EA5E9"/></linearGradient>
+<pattern id="p" width="48" height="48" patternUnits="userSpaceOnUse"><path d="M48 0H0V48" fill="none" stroke="white" stroke-opacity=".08" stroke-width="2"/></pattern></defs>
+<rect width="1080" height="1080" fill="url(#g)"/><rect width="1080" height="1080" fill="url(#p)"/>
+<circle cx="918" cy="194" r="302" fill="white" fill-opacity=".1"/>
+<circle cx="1026" cy="972" r="238" fill="white" fill-opacity=".08"/>
+<g font-family="Inter, Arial, sans-serif" fill="white">
+<rect x="86" y="86" rx="32" width="259" height="73" fill="white" fill-opacity=".18"/>
+<text x="115" y="137" font-size="34" font-weight="700" letter-spacing="2">TEENDEV</text>
+<text y="491" font-size="63" font-weight="800"><tspan x="86" dy="0">Курсы программирования</tspan><tspan x="86" dy="97">для подростков</tspan></text>
+<text x="86" y="950" font-size="32" fill-opacity=".75">Заглушка · Google Поиск · замените на свою картинку</text>
+</g></svg>

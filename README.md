@@ -1,36 +1,62 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Addwise — прототип продукта
 
-## Getting Started
+Кликабельный прототип Addwise: AI-директор по маркетингу, который ведёт рекламу бизнеса во всех каналах.
+Демо-кейс: **TeenDev**, офлайн-школа программирования для подростков в Астане.
 
-First, run the development server:
+> Прототип одноразовый: он нужен, чтобы договориться, *что* строим. Код не предназначен для основы продакшена.
+> Все цифры, заявки и решения AI — демо-данные. Ответы AI-директора заскриптованы, бэкенда нет.
+
+## Запуск
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Откройте http://localhost:3000
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Публикация по ссылке
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Проще всего через Vercel: **vercel.com → Add New → Project → импортировать этот репозиторий → Deploy**. Настройки по умолчанию подходят.
 
-## Learn More
+## Что внутри
 
-To learn more about Next.js, take a look at the following resources:
+| Экран | Путь | Что показывает |
+|---|---|---|
+| Главная | `/` | Вход в продукт |
+| Онбординг | `/onboarding` | Диалог: сайт → продукты → цель → аудитория → бюджет → подключение каналов → генерация стратегии |
+| AI-директор | `/director` | Чат: отчёты, пересчёт бюджета, генерация креативов, объяснение решений |
+| Обзор | `/dashboard` | KPI, заявки по каналам, live-лента заявок, эффективность каналов, воронка |
+| Стратегия и каналы | `/plan` | Позиционирование, медиаплан, роль каждого канала, A/B-тесты |
+| Креативы | `/creatives` | Галерея, превью в интерфейсе площадки, генерация и запуск A/B-теста |
+| Решения AI | `/decisions` | Одобрение крупных решений, журнал с откатом, правила автопилота |
+| Бюджет | `/budget` | Ползунок бюджета → пересчёт распределения, закрепление каналов, темп расхода |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Каналы: Meta (Instagram), Google Поиск, TikTok, YouTube, листовки (direct mail).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### Что попробовать в чате
+- «Как прошла неделя?»
+- «Увеличь бюджет до 600 000 ₸» → «Применить»
+- «Сделай креативы под Новый год» → «Запустить A/B-тест»
+- «Почему урезали YouTube?»
+- «Что делать дальше?», «Как работает TikTok?», «Расскажи про конкурентов»
 
-## Deploy on Vercel
+Через ~35 секунд в кабинете появится предложение AI, которое ждёт одобрения. Каждые ~25 секунд приходит новая заявка.
+Сбросить демо: кнопка ↺ внизу сайдбара.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Как заменить картинки креативов
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Положите 5 файлов в `public/creatives/` (например `creative-1.jpg` … `creative-5.jpg`).
+2. Поменяйте пути в `CREATIVE_IMAGES` в файле `lib/data.ts`.
+
+Порядок: 1 — Instagram, 2 — Google, 3 — TikTok (лучше вертикальная), 4 — YouTube (горизонтальная), 5 — листовка.
+
+## Структура
+
+- `lib/data.ts` — демо-данные TeenDev: каналы, креативы, решения, заявки
+- `lib/model.ts` — модель отдачи каналов (убывающая отдача) и оптимизатор бюджета. Это единственная «настоящая» логика: распределение действительно пересчитывается
+- `lib/director.ts` — сценарии ответов AI-директора
+- `lib/store.tsx` — состояние (сохраняется в localStorage) и живая симуляция
+- `components/` — UI-компоненты
+
+Стек: Next.js 16, React 19, Tailwind CSS 4, Recharts, Motion.
