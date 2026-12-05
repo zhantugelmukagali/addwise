@@ -56,3 +56,18 @@ body { -webkit-font-smoothing: antialiased; }
 input[type="range"].range { -webkit-appearance: none; appearance: none; height: 6px; border-radius: 9999px; background: #e7e9ee; outline: none; }
 input[type="range"].range::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 9999px; background: white; border: 2px solid var(--color-brand); box-shadow: 0 2px 6px rgba(35, 96, 156, .3); cursor: pointer; }
 input[type="range"].range::-moz-range-thumb { width: 18px; height: 18px; border-radius: 9999px; background: white; border: 2px solid var(--color-brand); cursor: pointer; }
+
+/* Markdown в ответах AI */
+.md p { margin: 0 0 .6em; }
+.md p:last-child { margin-bottom: 0; }
+.md strong { font-weight: 600; }
+.md ul, .md ol { margin: .2em 0 .6em; padding-left: 1.3em; }
+.md ul { list-style: disc; }
+.md ol { list-style: decimal; }
+.md li { margin: .15em 0; }
+.md li::marker { color: var(--color-faint); }
+.md table { width: 100%; margin: .4em 0 .8em; border: 1px solid var(--color-line); border-radius: 10px; border-collapse: separate; border-spacing: 0; overflow: hidden; font-size: 13px; }
+.md th { background: var(--color-canvas); text-align: left; font-weight: 500; color: var(--color-muted); padding: 7px 12px; }
+.md td { padding: 8px 12px; border-top: 1px solid var(--color-line-2); vertical-align: top; }
+.md code { background: var(--color-line-2); border-radius: 4px; padding: 1px 4px; font-size: .9em; }
+.md h1, .md h2, .md h3 { font-weight: 600; margin: .4em 0 .3em; font-size: 1em; }

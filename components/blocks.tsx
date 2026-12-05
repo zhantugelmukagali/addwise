@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
-import { CH, CHANNELS, type ChannelId, type Creative } from "@/lib/data";
+import { CH, CHANNELS, FORMATS, type ChannelId, type Creative } from "@/lib/data";
 import { cn, tenge } from "@/lib/format";
 import { Badge, ChannelMark, Delta, STATUS_META } from "./ui";
 
@@ -88,6 +88,7 @@ export function CreativeCard({ c, onOpen, compact }: { c: Creative; onOpen?: () 
         <div className={cn("absolute left-2.5 top-2.5 flex items-center gap-1.5 rounded-full bg-white/95 p-0.5 text-[11.5px] font-medium shadow-sm", !compact && "pr-2")}>
           <ChannelMark id={c.channel} size={18} />
           {!compact && CH[c.channel].short}
+          {!compact && c.format && <span className="text-muted">· {FORMATS[c.format].label}</span>}
         </div>
         {!compact && (
           <div className="absolute right-2.5 top-2.5">

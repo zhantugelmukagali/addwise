@@ -4,5 +4,4 @@
 <rect width="1080" height="1080" fill="url(#g)"/><rect width="1080" height="1080" fill="url(#p)"/>
 <circle cx="886" cy="216" r="324" fill="white" fill-opacity=".1"/>
 <circle cx="130" cy="950" r="238" fill="white" fill-opacity=".08"/>
-<text x="540" y="540" text-anchor="middle" dominant-baseline="middle" font-family="Inter, Arial, sans-serif" font-size="54" font-weight="600" fill="white" fill-opacity=".7">Изображение 1</text>
 </svg>

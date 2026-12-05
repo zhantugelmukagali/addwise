@@ -1,7 +1,7 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { DEFAULT_BUDGET, DEFAULT_PROFILE, type ChannelId, type Creative, type Profile, type Strategy } from "./data";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { DEFAULT_BUDGET, DEFAULT_PROFILE, nextImage, type ChannelId, type Creative, type GenJob, type Profile, type Strategy } from "./data";
 import { optimize } from "./model";
 import type { ChatMessage } from "./director";
 
@@ -22,6 +22,13 @@ interface State {
   launched: boolean;
   approvalLimit: number;
   chat: ChatMessage[];
+  credits: number;
+  jobs: GenJob[];
+}
+
+export interface PaywallState {
+  need?: number;
+  what?: string;
 }
 
 const DEFAULT_STATE: State = {
@@ -34,6 +41,8 @@ const DEFAULT_STATE: State = {
   launched: false,
   approvalLimit: 20_000,
   chat: [],
+  credits: 0,
+  jobs: [],
 };
 
 interface Ctx extends State {
@@ -48,6 +57,13 @@ interface Ctx extends State {
   updateCreative: (id: string, patch: Partial<Creative>) => void;
   launch: () => void;
   reset: () => void;
+  paywall: PaywallState | null;
+  openPaywall: (p?: PaywallState) => void;
+  closePaywall: () => void;
+  /** Создаёт задачу генерации. Если кредитов не хватает, задача ждёт пополнения. */
+  addJob: (j: Omit<GenJob, "id" | "status" | "progress" | "createdAt">) => GenJob;
+  /** Списывает кредиты, если хватает. */
+  spend: (cost: number) => boolean;
 }
 
 const StoreCtx = createContext<Ctx | null>(null);
@@ -60,6 +76,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>(DEFAULT_STATE);
   const [hydrated, setHydrated] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [paywall, setPaywall] = useState<PaywallState | null>(null);
+  const stateRef = useRef(state);
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
 
   useEffect(() => {
     try {
@@ -109,9 +130,62 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setState(DEFAULT_STATE);
   }, []);
 
+  const openPaywall = useCallback((p: PaywallState = {}) => setPaywall(p), []);
+  const closePaywall = useCallback(() => setPaywall(null), []);
+
+  const spend = useCallback((cost: number) => {
+    if (stateRef.current.credits < cost) return false;
+    setState((s) => ({ ...s, credits: s.credits - cost }));
+    return true;
+  }, []);
+
+  const addJob = useCallback((j: Omit<GenJob, "id" | "status" | "progress" | "createdAt">) => {
+    const can = stateRef.current.credits >= j.cost;
+    const job: GenJob = { ...j, id: uid("job"), status: can ? "generating" : "awaiting", progress: 0, createdAt: Date.now() };
+    setState((s) => ({ ...s, credits: can ? s.credits - j.cost : s.credits, jobs: [job, ...s.jobs] }));
+    return job;
+  }, []);
+
+  // Ход генерации: прогресс и готовые креативы.
+  useEffect(() => {
+    if (!hydrated) return;
+    const t = setInterval(() => {
+      // Ждущие задачи стартуют, как только хватает кредитов.
+      const waiting = stateRef.current.jobs.filter((j) => j.status === "awaiting").reverse();
+      let bal = stateRef.current.credits;
+      const start = waiting.filter((j) => (bal >= j.cost ? ((bal -= j.cost), true) : false)).map((j) => j.id);
+      if (start.length)
+        setState((s) => ({ ...s, credits: bal, jobs: s.jobs.map((x) => (start.includes(x.id) ? { ...x, status: "generating" } : x)) }));
+      const running = stateRef.current.jobs.filter((j) => j.status === "generating");
+      if (!running.length) return;
+      for (const j of running) {
+        const next = Math.min(100, j.progress + 4 + Math.random() * 6);
+        if (next < 100) {
+          setState((s) => ({ ...s, jobs: s.jobs.map((x) => (x.id === j.id ? { ...x, progress: next } : x)) }));
+          continue;
+        }
+        setState((s) => ({ ...s, jobs: s.jobs.map((x) => (x.id === j.id ? { ...x, progress: 100, status: "done" } : x)) }));
+        const s0 = stateRef.current;
+        fetch("/api/creatives", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ profile: s0.profile, strategy: s0.strategy, theme: j.brief, channel: j.channel, format: j.format, count: j.count }),
+        })
+          .then((r) => r.json())
+          .then((r: { creatives?: { channel: ChannelId; headline: string; text: string; cta: string }[] }) => {
+            const list = (r.creatives ?? []).slice(0, j.count);
+            const made: Creative[] = list.map((c, i) => ({ ...c, channel: j.channel, format: j.format, id: `${j.id}-${i}`, image: nextImage(), status: "draft" }));
+            setState((s) => ({ ...s, creatives: [...made, ...s.creatives] }));
+          })
+          .catch(() => {});
+      }
+    }, 700);
+    return () => clearInterval(t);
+  }, [hydrated]);
+
   const value = useMemo<Ctx>(
-    () => ({ ...state, hydrated, toasts, set, setChat, toast, dismiss, applyBudget, addCreatives, updateCreative, launch, reset }),
-    [state, hydrated, toasts, set, setChat, toast, dismiss, applyBudget, addCreatives, updateCreative, launch, reset],
+    () => ({ ...state, hydrated, toasts, set, setChat, toast, dismiss, applyBudget, addCreatives, updateCreative, launch, reset, paywall, openPaywall, closePaywall, addJob, spend }),
+    [state, hydrated, toasts, set, setChat, toast, dismiss, applyBudget, addCreatives, updateCreative, launch, reset, paywall, openPaywall, closePaywall, addJob, spend],
   );
   return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;
 }

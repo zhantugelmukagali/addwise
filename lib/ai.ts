@@ -3,13 +3,14 @@
 //
 // Переменные окружения:
 //   AI_API_KEY   — ключ провайдера (без него работает встроенный сценарный режим)
-//   AI_BASE_URL  — по умолчанию https://openrouter.ai/api/v1
-//   AI_MODEL     — по умолчанию openai/gpt-4o-mini
+//   AI_BASE_URL  — по умолчанию Google Gemini (бесплатный ключ в Google AI Studio)
+//   AI_MODEL     — по умолчанию gemini-flash-latest
+//   AI_REASONING_EFFORT — необязательно: none | low | medium (для моделей с «размышлением»)
 
 export const aiEnabled = () => Boolean(process.env.AI_API_KEY);
 
-const base = () => (process.env.AI_BASE_URL || "https://openrouter.ai/api/v1").replace(/\/$/, "");
-const model = () => process.env.AI_MODEL || "openai/gpt-4o-mini";
+const base = () => (process.env.AI_BASE_URL || "https://generativelanguage.googleapis.com/v1beta/openai").replace(/\/$/, "");
+const model = () => process.env.AI_MODEL || "gemini-flash-latest";
 
 export interface Msg {
   role: "system" | "user" | "assistant";
@@ -32,7 +33,8 @@ function headers() {
 }
 
 async function post(body: Record<string, unknown>, signal?: AbortSignal) {
-  return fetch(`${base()}/chat/completions`, { method: "POST", headers: headers(), body: JSON.stringify({ model: model(), ...body }), signal });
+  const extra = process.env.AI_REASONING_EFFORT ? { reasoning_effort: process.env.AI_REASONING_EFFORT } : {};
+  return fetch(`${base()}/chat/completions`, { method: "POST", headers: headers(), body: JSON.stringify({ model: model(), ...extra, ...body }), signal });
 }
 
 /** Запрос, который должен вернуть JSON-объект. */
@@ -70,7 +72,7 @@ export async function* streamChat(messages: Msg[], tools: ToolDef[], signal?: Ab
     yield { type: "error", message: `LLM ${res.status}: ${(await res.text()).slice(0, 300)}` };
     return;
   }
-  const calls: { name: string; args: string }[] = [];
+  const calls: { id?: string; name: string; args: string }[] = [];
   const reader = res.body.getReader();
   const dec = new TextDecoder();
   let buf = "";
@@ -85,7 +87,7 @@ export async function* streamChat(messages: Msg[], tools: ToolDef[], signal?: Ab
       if (!line.startsWith("data:")) continue;
       const payload = line.slice(5).trim();
       if (payload === "[DONE]") continue;
-      let json: { choices?: { delta?: { content?: string; tool_calls?: { index?: number; function?: { name?: string; arguments?: string } }[] } }[] };
+      let json: { choices?: { delta?: { content?: string; tool_calls?: { index?: number; id?: string; function?: { name?: string; arguments?: string } }[] } }[] };
       try {
         json = JSON.parse(payload);
       } catch {
@@ -95,8 +97,10 @@ export async function* streamChat(messages: Msg[], tools: ToolDef[], signal?: Ab
       if (!delta) continue;
       if (delta.content) yield { type: "text", delta: delta.content };
       for (const tc of delta.tool_calls ?? []) {
-        const i = tc.index ?? 0;
-        calls[i] ??= { name: "", args: "" };
+        // Некоторые провайдеры (Gemini) не передают index: новый id = новый вызов.
+        let i = tc.index ?? Math.max(0, calls.length - 1);
+        if (tc.index === undefined && tc.id && calls[i]?.id && calls[i].id !== tc.id) i = calls.length;
+        calls[i] ??= { id: tc.id, name: "", args: "" };
         if (tc.function?.name) calls[i].name += tc.function.name;
         if (tc.function?.arguments) calls[i].args += tc.function.arguments;
       }

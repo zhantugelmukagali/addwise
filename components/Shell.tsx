@@ -8,6 +8,7 @@ import { useEffect, type ReactNode } from "react";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/format";
 import { initials, Logo } from "./ui";
+import { CreditsBadge, Paywall } from "./Paywall";
 
 const NAV = [
   { href: "/director", label: "AI-директор", icon: Sparkles },
@@ -55,6 +56,9 @@ export function Shell({ children }: { children: ReactNode }) {
             );
           })}
         </nav>
+        <div className="px-3 pb-3">
+          <CreditsBadge />
+        </div>
         <div className="flex items-center gap-2.5 border-t border-line px-4 py-3">
           <div className="grid size-8 place-items-center rounded-full bg-ink text-[11px] font-semibold text-white">{initials(s.profile.name)}</div>
           <div className="min-w-0 flex-1 truncate text-[13px] font-medium">{s.profile.name}</div>
@@ -80,6 +84,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </main>
       </div>
       <Toasts />
+      <Paywall />
     </div>
   );
 }

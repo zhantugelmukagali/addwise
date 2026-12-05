@@ -82,6 +82,37 @@ export function Placement({ c }: { c: Creative }) {
   const { profile } = useStore();
   const name = profile.name;
   const handle = name.toLowerCase().replace(/\s+/g, "");
+  const format = c.format ?? (c.channel === "google" ? "search" : c.channel === "tiktok" ? "reels" : "post");
+
+  if (c.channel === "meta" && (format === "story" || format === "reels"))
+    return (
+      <div className="relative aspect-[9/16] w-[260px] overflow-hidden rounded-[24px] bg-black shadow-xl">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={c.image} alt="" className="absolute inset-0 h-full w-full object-cover" />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/70" />
+        <div className="absolute inset-x-2.5 top-2.5 flex gap-1">
+          <div className="h-[3px] flex-1 rounded-full bg-white" />
+          <div className="h-[3px] flex-1 rounded-full bg-white/40" />
+          <div className="h-[3px] flex-1 rounded-full bg-white/40" />
+        </div>
+        <div className="absolute inset-x-3 top-5 flex items-center gap-2 text-white">
+          <Avatar name={name} />
+          <div className="leading-tight">
+            <div className="text-[12.5px] font-semibold">{handle}</div>
+            <div className="text-[10.5px] opacity-80">Реклама</div>
+          </div>
+        </div>
+        <div className="absolute inset-x-4 top-1/2 -translate-y-1/2 text-center text-white">
+          <div className="text-[19px] font-bold leading-tight [text-shadow:0_2px_12px_rgba(0,0,0,.45)]">{c.headline}</div>
+          {c.text && <div className="mt-2 text-[12.5px] leading-snug opacity-90 [text-shadow:0_1px_8px_rgba(0,0,0,.5)]">{c.text}</div>}
+        </div>
+        <div className="absolute inset-x-0 bottom-4 flex flex-col items-center text-white">
+          <span className="text-[16px] leading-none">⌃</span>
+          <span className="mt-1 rounded-full bg-white px-4 py-1.5 text-[12.5px] font-semibold text-ink">{c.cta}</span>
+        </div>
+      </div>
+    );
+
   if (c.channel === "meta")
     return (
       <div className="w-[330px] overflow-hidden rounded-[22px] border border-line bg-white shadow-xl">
@@ -114,8 +145,8 @@ export function Placement({ c }: { c: Creative }) {
 
   if (c.channel === "google")
     return (
-      <div className="w-[500px] rounded-2xl border border-line bg-white p-5 shadow-xl">
-        <div className="mb-4 rounded-full border border-line px-4 py-2 text-[13px] text-ink-2">курсы программирования для детей астана</div>
+      <div className="w-[480px] rounded-2xl border border-line bg-white p-5 shadow-xl">
+        <div className="mb-4 rounded-full border border-line px-4 py-2 text-[13px] text-ink-2">курсы программирования для детей {profile.city.toLowerCase()}</div>
         <div className="text-[12px] font-semibold">Спонсорская реклама</div>
         <div className="mt-2 flex items-center gap-2">
           <div className="grid size-7 place-items-center rounded-full bg-line-2 text-[9px] font-bold">{initials(name)}</div>
@@ -126,7 +157,7 @@ export function Placement({ c }: { c: Creative }) {
         </div>
         <div className="mt-2 text-[19px] leading-snug text-[#1a0dab]">{c.headline}</div>
         <div className="mt-1 text-[13.5px] leading-snug text-ink-2">{c.text}</div>
-        <div className="mt-3 flex gap-5 text-[13.5px] text-[#1a0dab]">
+        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[13.5px] text-[#1a0dab]">
           <span>Расписание</span>
           <span>Цены</span>
           <span>{c.cta}</span>
@@ -135,7 +166,7 @@ export function Placement({ c }: { c: Creative }) {
     );
 
   return (
-    <div className="relative aspect-[9/16] w-[270px] overflow-hidden rounded-[26px] bg-black shadow-xl">
+    <div className="relative aspect-[9/16] w-[260px] overflow-hidden rounded-[24px] bg-black shadow-xl">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={c.image} alt="" className="absolute inset-0 h-full w-full object-cover opacity-90" />
       <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-black/75" />
@@ -154,6 +185,20 @@ export function Placement({ c }: { c: Creative }) {
           </div>
         </div>
         <div className="mt-2.5 rounded-md bg-[#fe2c55] py-2 text-center text-[13px] font-semibold">{c.cta}</div>
+      </div>
+    </div>
+  );
+}
+
+/** Уменьшенный мокап для ленты чата. */
+export function MiniPlacement({ c, scale = 0.62 }: { c: Creative; scale?: number }) {
+  const fmt = c.format ?? (c.channel === "google" ? "search" : c.channel === "tiktok" ? "reels" : "post");
+  const w = c.channel === "google" ? 480 : fmt === "story" || fmt === "reels" || c.channel === "tiktok" ? 260 : 330;
+  const h = c.channel === "google" ? 250 : fmt === "story" || fmt === "reels" || c.channel === "tiktok" ? Math.round((w * 16) / 9) : 520;
+  return (
+    <div style={{ width: w * scale, height: h * scale }} className="shrink-0">
+      <div style={{ transform: `scale(${scale})`, transformOrigin: "top left", width: w }}>
+        <Placement c={c} />
       </div>
     </div>
   );

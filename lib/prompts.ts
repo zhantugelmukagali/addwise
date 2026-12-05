@@ -1,8 +1,9 @@
-import { CHANNEL_IDS, CH, type ChannelId, type Profile, type Strategy } from "./data";
+import { CHANNEL_IDS, CH, FORMATS, type ChannelId, type CreativeFormat, type Profile, type Strategy } from "./data";
 import type { ToolDef } from "./ai";
 
 export interface RawCreative {
   channel: ChannelId;
+  format?: CreativeFormat;
   headline: string;
   text: string;
   cta: string;
@@ -15,6 +16,7 @@ export interface ChatContext {
   strategy: Strategy | null;
   launched: boolean;
   creatives: number;
+  credits: number;
   today: string;
 }
 
@@ -55,13 +57,24 @@ export function strategyPrompt(p: Profile, budget: number) {
   ];
 }
 
-export function creativesPrompt(p: Profile, s: Strategy | null, theme: string, tone: string) {
+export interface CreativesOpts {
+  channel?: ChannelId;
+  format?: CreativeFormat;
+  count?: number;
+}
+
+export function creativesPrompt(p: Profile, s: Strategy | null, theme: string, tone: string, o: CreativesOpts = {}) {
+  const target =
+    o.channel && o.count
+      ? `ровно ${o.count}, все для канала ${o.channel} в формате «${FORMATS[o.format ?? "post"].label}», каждый с другим подходом`
+      : "ровно 3, по одному на канал";
   return [
     {
       role: "system" as const,
       content: `Ты пишешь рекламные креативы для сервиса Addwise. ${STYLE}
 Учитывай правила площадок: без обещаний гарантированного результата, без кликбейта, без капслока. Для Google заголовок короче, текст конкретнее; для TikTok обращайся к подросткам живым языком; для Instagram пиши родителям.
-Ответь строго JSON-объектом: {"creatives": [{"channel": "meta|google|tiktok", "headline": "до 70 символов", "text": "до 180 символов", "cta": "до 24 символов"}]} — ровно 3, по одному на канал.`,
+Для сторис и видео текст короткий: то, что видно на экране за 3 секунды.
+Ответь строго JSON-объектом: {"creatives": [{"channel": "meta|google|tiktok", "headline": "до 70 символов", "text": "до 180 символов", "cta": "до 24 символов"}]} — ${target}.`,
     },
     {
       role: "user" as const,
@@ -82,47 +95,75 @@ ${c.strategy ? `Позиционирование: ${c.strategy.positioning}. О�
 Креативов подготовлено: ${c.creatives}.
 Статус рекламы: ${c.launched ? "запущена только что, кампании на проверке у площадок, статистики пока нет" : "ещё не запущена, аккаунт новый, статистики нет"}.
 
+Кредиты на балансе: ${c.credits}. Чат с тобой бесплатный. Генерация креативов с изображениями и видео платная: ${(Object.keys(FORMATS) as CreativeFormat[]).map((f) => `${FORMATS[f].label.toLowerCase()} ${FORMATS[f].cost} кр.`).join(", ")}.
+
 Важно:
-- Не выдумывай результаты, статистику, заявки и прошлые решения. Данных пока нет. Если спрашивают про результаты, честно скажи, когда появятся первые данные (обычно через 2–3 дня после запуска, выводы через 7–10 дней).
+- Не выдумывай результаты, статистику, заявки и прошлые решения. Данных пока нет. Прогнозов заявок, цены заявки и выручки не давай. Если спрашивают, скажи, что первые цифры будут через 2–3 дня после запуска, а выводы через 7–10 дней.
 - Каналы: ${CH_LIST}. Других каналов сейчас нет.
-- Если владелец хочет изменить бюджет или спрашивает «что будет при N тенге», вызови propose_budget. Распределение посчитает модель и покажет карточку с кнопкой «Применить».
-- Если просят креативы, объявления, тексты для рекламы, вызови create_creatives: напиши 3 креатива сам, по одному на канал.
-- Прогнозов заявок, цены заявки и выручки не давай: данных нет. Если спрашивают, скажи, что первые цифры будут через 2–3 дня после запуска, а выводы через 7–10 дней.
-- Перед вызовом инструмента напиши 1–2 предложения от себя. Не пересказывай содержимое карточки.`;
+- Твои ответы — рабочие документы. Используй инструменты, а не длинный текст:
+  • propose_budget — изменить бюджет или показать «что будет при N тенге»; модель посчитает распределение.
+  • preview_ads — показать, как будут выглядеть объявления в интерфейсе площадки (тексты пишешь ты). Используй, когда просят тексты объявлений, идеи, варианты.
+  • generate_creatives — когда просят сгенерировать, сделать или запустить креативы, посты, сторис, видео. Это платная генерация: задача появится в разделе «Креативы». Если кредитов не хватает, задача будет ждать пополнения; коротко скажи об этом.
+  • show_table — контент-план, сравнение, список задач, чек-лист: любые данные в виде таблицы.
+  • show_weekly_report — когда спрашивают про отчёт: покажет пример еженедельного отчёта, который владелец будет получать после запуска.
+- Перед инструментом напиши 1–2 предложения от себя. Не пересказывай содержимое карточки после неё.
+- Можно использовать markdown: **жирный**, короткие списки. Заголовки не используй.`;
 }
+
+const ITEM = {
+  type: "object",
+  properties: {
+    channel: { type: "string", enum: CHANNEL_IDS },
+    format: { type: "string", enum: Object.keys(FORMATS) },
+    headline: { type: "string" },
+    text: { type: "string" },
+    cta: { type: "string" },
+  },
+  required: ["channel", "format", "headline", "text", "cta"],
+};
 
 export const CHAT_TOOLS: ToolDef[] = [
   {
     name: "propose_budget",
-    description: "Показать владельцу новый медиаплан при другом месячном бюджете. Распределение по каналам и прогноз считает модель.",
-    parameters: {
-      type: "object",
-      properties: { budget: { type: "number", description: "Новый месячный бюджет в тенге" } },
-      required: ["budget"],
-    },
+    description: "Показать новый медиаплан при другом месячном бюджете. Распределение по каналам считает модель.",
+    parameters: { type: "object", properties: { budget: { type: "number", description: "Месячный бюджет в тенге" } }, required: ["budget"] },
   },
   {
-    name: "create_creatives",
-    description: "Показать владельцу новые рекламные креативы. Ровно 3: по одному для meta, google, tiktok.",
+    name: "preview_ads",
+    description: "Показать превью объявлений в интерфейсе площадки: пост или сторис Instagram, видео TikTok, поисковое объявление Google. От 1 до 4 штук.",
+    parameters: { type: "object", properties: { items: { type: "array", items: ITEM } }, required: ["items"] },
+  },
+  {
+    name: "generate_creatives",
+    description: "Запустить платную генерацию креативов с изображениями или видео. Задача появится в разделе «Креативы».",
     parameters: {
       type: "object",
       properties: {
-        items: {
-          type: "array",
-          items: {
-            type: "object",
-            properties: {
-              channel: { type: "string", enum: CHANNEL_IDS },
-              headline: { type: "string" },
-              text: { type: "string" },
-              cta: { type: "string" },
-            },
-            required: ["channel", "headline", "text", "cta"],
-          },
-        },
+        channel: { type: "string", enum: CHANNEL_IDS },
+        format: { type: "string", enum: Object.keys(FORMATS), description: "post — пост, story — сторис, reels — короткое видео, search — поисковое объявление" },
+        count: { type: "number", description: "Сколько штук, от 1 до 20" },
+        brief: { type: "string", description: "Тема и задача креативов в одном предложении" },
       },
-      required: ["items"],
+      required: ["channel", "format", "count", "brief"],
     },
+  },
+  {
+    name: "show_table",
+    description: "Показать таблицу: контент-план, сравнение, список задач.",
+    parameters: {
+      type: "object",
+      properties: {
+        title: { type: "string" },
+        columns: { type: "array", items: { type: "string" } },
+        rows: { type: "array", items: { type: "array", items: { type: "string" } } },
+      },
+      required: ["title", "columns", "rows"],
+    },
+  },
+  {
+    name: "show_weekly_report",
+    description: "Показать пример еженедельного отчёта, который владелец будет получать каждый понедельник после запуска.",
+    parameters: { type: "object", properties: { note: { type: "string", description: "Необязательный комментарий" } } },
   },
 ];
 

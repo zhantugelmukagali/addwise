@@ -109,10 +109,39 @@ export interface Strategy {
 }
 
 export type CreativeStatus = "draft" | "review" | "active" | "paused";
+export type CreativeFormat = "post" | "story" | "reels" | "search";
+
+export const FORMATS: Record<CreativeFormat, { label: string; plural: [string, string, string]; cost: number }> = {
+  post: { label: "Пост", plural: ["пост", "поста", "постов"], cost: 4 },
+  story: { label: "Сторис", plural: ["сторис", "сторис", "сторис"], cost: 4 },
+  reels: { label: "Видео", plural: ["видео", "видео", "видео"], cost: 12 },
+  search: { label: "Поисковое объявление", plural: ["объявление", "объявления", "объявлений"], cost: 1 },
+};
+
+export const STRATEGY_COST = 10;
+
+export const PACKAGES = [
+  { id: "start", credits: 100, price: 4_990, note: "≈ 25 постов или сторис" },
+  { id: "growth", credits: 500, price: 19_990, note: "≈ 125 постов или 40 видео", popular: true },
+  { id: "pro", credits: 2_000, price: 69_990, note: "Для нескольких филиалов" },
+];
+
+export interface GenJob {
+  id: string;
+  channel: ChannelId;
+  format: CreativeFormat;
+  count: number;
+  brief: string;
+  cost: number;
+  status: "awaiting" | "generating" | "done";
+  progress: number;
+  createdAt: number;
+}
 
 export interface Creative {
   id: string;
   channel: ChannelId;
+  format?: CreativeFormat;
   image: string;
   headline: string;
   text: string;

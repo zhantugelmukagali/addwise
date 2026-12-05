@@ -4,7 +4,7 @@ import { motion } from "motion/react";
 import { FlaskConical, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { Button, ChannelMark } from "@/components/ui";
-import { CHANNELS, type Strategy } from "@/lib/data";
+import { CHANNELS, STRATEGY_COST, type Strategy } from "@/lib/data";
 import { postJSON } from "@/lib/director";
 import { tenge } from "@/lib/format";
 import { useStore } from "@/lib/store";
@@ -30,7 +30,7 @@ export default function PlanPage() {
     <>
       <div className="mb-6 flex items-center justify-between gap-4">
         <h1 className="text-[26px] font-semibold tracking-tight">Стратегия</h1>
-        <Button variant="secondary" loading={loading} icon={<RefreshCw className="size-4" />} onClick={rebuild}>
+        <Button variant="secondary" loading={loading} icon={<RefreshCw className="size-4" />} onClick={() => (s.credits < STRATEGY_COST ? s.openPaywall({ need: STRATEGY_COST, what: "Новая стратегия" }) : (s.spend(STRATEGY_COST), rebuild()))}>
           Пересобрать
         </Button>
       </div>

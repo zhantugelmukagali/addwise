@@ -1,16 +1,73 @@
 "use client";
 
 import { motion } from "motion/react";
-import { Wand2 } from "lucide-react";
+import { Lock, Wand2 } from "lucide-react";
 import { useState } from "react";
 import { CreativeCard } from "@/components/blocks";
 import { CreativePreview } from "@/components/CreativePreview";
-import { Button, ChannelMark, Modal } from "@/components/ui";
-import { CH, CHANNELS, type ChannelId, type Creative } from "@/lib/data";
+import { Badge, Button, ChannelMark, Modal } from "@/components/ui";
+import { CreditsBadge } from "@/components/Paywall";
+import { CH, CHANNELS, FORMATS, type ChannelId, type Creative, type GenJob } from "@/lib/data";
 import { postJSON, toCreatives } from "@/lib/director";
-import { cn } from "@/lib/format";
+import { cn, num, plural } from "@/lib/format";
 import type { RawCreative } from "@/lib/prompts";
 import { useStore } from "@/lib/store";
+
+const SET_COST = FORMATS.post.cost + FORMATS.search.cost + FORMATS.reels.cost;
+
+function JobRow({ j }: { j: GenJob }) {
+  const s = useStore();
+  const f = FORMATS[j.format];
+  const tall = j.format === "story" || j.format === "reels";
+  return (
+    <div className={cn("card overflow-hidden", j.status === "awaiting" && "border-warn/30")}>
+      <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+        <ChannelMark id={j.channel} size={30} />
+        <div className="min-w-0 flex-1">
+          <div className="text-[14px] font-semibold">
+            {j.count} {plural(j.count, ...f.plural)} для {CH[j.channel].short}
+          </div>
+          <div className="truncate text-[12.5px] text-muted">{j.brief}</div>
+        </div>
+        <span className="text-[12.5px] text-muted tnum">{j.cost} кр.</span>
+        <Badge tone={j.status === "done" ? "good" : j.status === "generating" ? "brand" : "warn"} dot>
+          {j.status === "done" ? "Готово" : j.status === "generating" ? `Генерируется · ${Math.round(j.progress)}%` : "Ждёт кредитов"}
+        </Badge>
+      </div>
+      {j.status !== "done" && (
+        <div className="flex gap-2.5 overflow-x-auto border-t border-line bg-canvas/60 px-4 py-4">
+          {Array.from({ length: j.count }).map((_, i) => (
+            <div
+              key={i}
+              className={cn(
+                "relative grid shrink-0 place-items-center overflow-hidden rounded-lg border border-line",
+                tall ? "h-[150px] w-[84px]" : j.format === "search" ? "h-[84px] w-[160px]" : "h-[110px] w-[110px]",
+                j.status === "generating" ? "skeleton" : "bg-white",
+              )}
+            >
+              {j.status === "awaiting" && <Lock className="size-4 text-faint" />}
+            </div>
+          ))}
+        </div>
+      )}
+      {j.status === "awaiting" && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3">
+          <span className="text-[13px] text-muted">
+            Нужно <b className="text-ink tnum">{j.cost}</b> кредитов, на балансе <b className="text-ink tnum">{num(s.credits)}</b>. Генерация начнётся сразу после пополнения.
+          </span>
+          <div className="flex gap-2">
+            <Button size="sm" variant="ghost" onClick={() => s.set({ jobs: s.jobs.filter((x) => x.id !== j.id) })}>
+              Отменить
+            </Button>
+            <Button size="sm" variant="ai" onClick={() => s.openPaywall({ need: Math.max(1, j.cost - s.credits), what: `${j.count} ${f.plural[2]}` })}>
+              Пополнить
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function CreativesPage() {
   const s = useStore();
@@ -23,10 +80,28 @@ export default function CreativesPage() {
     <>
       <div className="mb-6 flex items-center justify-between gap-4">
         <h1 className="text-[26px] font-semibold tracking-tight">Креативы</h1>
-        <Button variant="ai" icon={<Wand2 className="size-4" />} onClick={() => setGen(true)}>
-          Сгенерировать
-        </Button>
+        <div className="flex items-center gap-2">
+          <CreditsBadge compact />
+          <Button
+            variant="ai"
+            icon={<Wand2 className="size-4" />}
+            onClick={() => (s.credits < SET_COST ? s.openPaywall({ need: SET_COST, what: "Набор из 3 креативов" }) : setGen(true))}
+          >
+            Сгенерировать
+          </Button>
+        </div>
       </div>
+
+      {s.jobs.length > 0 && (
+        <div className="mb-7">
+          <div className="mb-3 text-[15px] font-semibold">Генерации</div>
+          <div className="space-y-3">
+            {s.jobs.map((j) => (
+              <JobRow key={j.id} j={j} />
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="mb-5 flex flex-wrap gap-1.5">
         {(["all", ...CHANNELS.map((c) => c.id)] as (ChannelId | "all")[]).map((id) => (

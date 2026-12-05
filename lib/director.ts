@@ -1,12 +1,16 @@
 "use client";
 
-import { nextImage, type ChannelId, type Creative, type Profile, type Strategy } from "./data";
+import { nextImage, type ChannelId, type Creative, type CreativeFormat, type Profile, type Strategy } from "./data";
 import type { ChatContext, RawCreative } from "./prompts";
 
 export type Block =
   | { type: "text"; text: string }
   | { type: "allocation"; budget: number; alloc: Record<ChannelId, number>; prevBudget: number; prevAlloc: Record<ChannelId, number>; applied?: boolean }
   | { type: "creatives"; items: Creative[]; saved?: boolean }
+  | { type: "preview"; items: Creative[]; saved?: boolean }
+  | { type: "job"; jobId: string; channel: ChannelId; format: CreativeFormat; count: number; brief: string; cost: number }
+  | { type: "table"; title: string; columns: string[]; rows: string[][] }
+  | { type: "report" }
   | { type: "suggest"; items: string[] };
 
 export interface ChatMessage {
@@ -29,6 +33,7 @@ export function buildContext(s: {
   strategy: Strategy | null;
   launched: boolean;
   creatives: Creative[];
+  credits: number;
 }): ChatContext {
   return {
     profile: s.profile,
@@ -37,6 +42,7 @@ export function buildContext(s: {
     strategy: s.strategy,
     launched: s.launched,
     creatives: s.creatives.length,
+    credits: s.credits,
     today: new Date().toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" }),
   };
 }
@@ -49,7 +55,10 @@ export function toApiMessages(chat: ChatMessage[]) {
       const parts = m.blocks.map((b) => {
         if (b.type === "text") return b.text;
         if (b.type === "allocation") return `[Показал медиаплан на ${b.budget} ₸${b.applied ? ", владелец применил" : ""}]`;
-        if (b.type === "creatives") return `[Показал 3 креатива: ${b.items.map((c) => `«${c.headline}»`).join(", ")}${b.saved ? ", владелец сохранил" : ""}]`;
+        if (b.type === "creatives" || b.type === "preview") return `[Показал превью: ${b.items.map((c) => `«${c.headline}»`).join(", ")}${b.saved ? ", владелец сохранил" : ""}]`;
+        if (b.type === "job") return `[Поставил задачу на генерацию: ${b.count} шт., ${b.cost} кредитов]`;
+        if (b.type === "table") return `[Показал таблицу «${b.title}»]`;
+        if (b.type === "report") return "[Показал пример еженедельного отчёта]";
         return "";
       });
       return { role: m.role === "user" ? ("user" as const) : ("assistant" as const), content: parts.filter(Boolean).join("\n") };
