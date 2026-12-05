@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowRightLeft, CalendarRange, CreditCard, CircleCheck, Image as ImageIcon, Info, LayoutDashboard, RotateCcw, Sparkles, Swords, Target, Wallet, X } from "lucide-react";
-import { useEffect, type ReactNode } from "react";
+import { ArrowRightLeft, CalendarRange, ChevronsUpDown, CreditCard, CircleCheck, Image as ImageIcon, Info, LayoutDashboard, RotateCcw, Sparkles, Swords, Target, Wallet, X } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/format";
 import { initials, Logo } from "./ui";
 import { CreditsBadge, Paywall } from "./Paywall";
+import { PLANS } from "@/lib/data";
 import { Checkout } from "./Checkout";
 
 const NAV = [
@@ -20,7 +21,6 @@ const NAV = [
   { href: "/calendar", label: "Календарь", icon: CalendarRange },
   { href: "/budget", label: "Бюджет", icon: Wallet },
   { href: "/decisions", label: "Решения AI", icon: ArrowRightLeft },
-  { href: "/billing", label: "Тариф и оплата", icon: CreditCard },
 ];
 
 export function Shell({ children }: { children: ReactNode }) {
@@ -63,20 +63,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <div className="px-3 pb-3">
           <CreditsBadge />
         </div>
-        <div className="flex items-center gap-2.5 border-t border-line px-4 py-3">
-          <div className="grid size-8 place-items-center rounded-full bg-ink text-[11px] font-semibold text-white">{initials(s.profile.name)}</div>
-          <div className="min-w-0 flex-1 truncate text-[13px] font-medium">{s.profile.name}</div>
-          <button
-            title="Начать заново"
-            onClick={() => {
-              s.reset();
-              router.replace("/onboarding");
-            }}
-            className="grid size-7 place-items-center rounded-md text-faint hover:bg-line-2 hover:text-ink cursor-pointer"
-          >
-            <RotateCcw className="size-3.5" />
-          </button>
-        </div>
+        <ProfileMenu />
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -121,6 +108,92 @@ function Toasts() {
           </motion.div>
         ))}
       </AnimatePresence>
+    </div>
+  );
+}
+
+function ProfileMenu() {
+  const s = useStore();
+  const router = useRouter();
+  const path = usePathname();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const plan = PLANS.find((p) => p.id === s.plan);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+
+  useEffect(() => setOpen(false), [path]);
+
+  return (
+    <div ref={ref} className="relative border-t border-line p-2">
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 6 }}
+            transition={{ duration: 0.12 }}
+            className="absolute bottom-full left-2 right-2 mb-2 overflow-hidden rounded-xl border border-line bg-white shadow-[0_12px_32px_-8px_rgba(15,23,42,.2)]"
+          >
+            <div className="border-b border-line px-3.5 py-3">
+              <div className="text-[13.5px] font-semibold">{s.profile.name}</div>
+              <div className="text-[12px] text-muted">
+                {s.profile.city} · {plan ? `тариф «${plan.name}»` : "бесплатный доступ"}
+              </div>
+            </div>
+            <div className="p-1">
+              <Link href="/billing" className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13.5px] hover:bg-line-2">
+                <CreditCard className="size-4 text-muted" />
+                Тариф и оплата
+              </Link>
+              <button
+                onClick={() => {
+                  setOpen(false);
+                  s.openPaywall();
+                }}
+                className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13.5px] hover:bg-line-2 cursor-pointer"
+              >
+                <Sparkles className="size-4 text-muted" />
+                Купить кредиты
+              </button>
+            </div>
+            <div className="border-t border-line p-1">
+              <button
+                onClick={() => {
+                  s.reset();
+                  router.replace("/onboarding");
+                }}
+                className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13.5px] text-bad hover:bg-bad-soft cursor-pointer"
+              >
+                <RotateCcw className="size-4" />
+                Начать заново
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <button
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className={cn("flex w-full items-center gap-2.5 rounded-xl px-2 py-2 text-left hover:bg-line-2 cursor-pointer", (open || path === "/billing") && "bg-line-2")}
+      >
+        <div className="grid size-8 shrink-0 place-items-center rounded-full bg-ink text-[11px] font-semibold text-white">{initials(s.profile.name)}</div>
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[13px] font-medium">{s.profile.name}</div>
+          <div className="truncate text-[11.5px] text-muted">{plan ? `Тариф «${plan.name}»` : "Бесплатный доступ"}</div>
+        </div>
+        <ChevronsUpDown className="size-4 text-faint" />
+      </button>
     </div>
   );
 }
