@@ -94,6 +94,7 @@ export default function DirectorPage() {
     let acc = "";
     const blocks: Block[] = [];
     let failed = false;
+    let reason = "";
     try {
       await streamDirector(
         { messages: toApiMessages(history), context: buildContext(s) },
@@ -102,13 +103,19 @@ export default function DirectorPage() {
           else if (e.type === "tool") {
             const b = toolBlock(e.name, e.args);
             if (b) blocks.push(b);
-          } else if (e.type === "error") failed = true;
+          } else if (e.type === "error") {
+            failed = true;
+            reason = e.message;
+          }
           setPending({ id, text: acc, blocks: [...blocks], started: true });
         },
         ctrl.signal,
       );
     } catch (err) {
-      if ((err as Error).name !== "AbortError") failed = true;
+      if ((err as Error).name !== "AbortError") {
+        failed = true;
+        reason = (err as Error).message;
+      }
     }
     const final: Block[] = [];
     if (acc.trim()) final.push({ type: "text", text: acc.trim() });
@@ -116,7 +123,7 @@ export default function DirectorPage() {
     s.setChat((m) => [
       ...m,
       !final.length || (failed && !acc.trim())
-        ? { id, role: "ai", error: true, blocks: [{ type: "text", text: "Не получилось ответить. Попробуйте ещё раз." }] }
+        ? { id, role: "ai", error: true, blocks: [{ type: "text", text: reason ? `Не получилось ответить. ${reason}` : "Не получилось ответить. Попробуйте ещё раз." }] }
         : { id, role: "ai", blocks: final },
     ]);
     setPending(null);

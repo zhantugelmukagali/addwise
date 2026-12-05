@@ -57,6 +57,18 @@ async function post(body: Record<string, unknown>, signal?: AbortSignal) {
   return res;
 }
 
+/** Понятная причина ошибки провайдера: её видно в чате и на /api/status. */
+export function explainLLMError(status: number, body: string): string {
+  const t = body.toLowerCase();
+  if (status === 429 || t.includes("quota") || t.includes("resource_exhausted"))
+    return "Лимит бесплатного ключа Gemini исчерпан. Подождите минуту или поставьте ключ с оплатой.";
+  if (status === 401 || status === 403 || t.includes("api key not valid") || t.includes("api_key_invalid") || t.includes("permission"))
+    return "Ключ AI_API_KEY не подходит: его перевыпустили или удалили. Обновите ключ в Vercel и сделайте Redeploy.";
+  if (status === 404 || t.includes("not found")) return "Модель не найдена. Проверьте AI_MODEL в Vercel.";
+  if (status >= 500) return "Сервис Gemini сейчас не отвечает. Попробуйте ещё раз через минуту.";
+  return `Ошибка модели (${status}).`;
+}
+
 /** Запрос, который должен вернуть JSON-объект. */
 export async function completeJSON<T>(messages: Msg[], temperature = 0.7, timeoutMs = 50_000): Promise<T> {
   // Vercel обрывает функцию по maxDuration (60 с) с ошибкой 504. Останавливаемся раньше,
@@ -65,7 +77,11 @@ export async function completeJSON<T>(messages: Msg[], temperature = 0.7, timeou
   let res = await post({ messages, temperature, response_format: { type: "json_object" } }, signal);
   // некоторые провайдеры не поддерживают response_format
   if (res.status === 400) res = await post({ messages, temperature }, signal);
-  if (!res.ok) throw new Error(`LLM ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  if (!res.ok) {
+    const text = await res.text();
+    console.error("[llm]", res.status, text.slice(0, 500));
+    throw new Error(explainLLMError(res.status, text));
+  }
   const data = await res.json();
   const text: string = data?.choices?.[0]?.message?.content ?? "";
   return parseJSON<T>(text);
@@ -92,7 +108,9 @@ export async function* streamChat(messages: Msg[], tools: ToolDef[], signal?: Ab
     signal,
   );
   if (!res.ok || !res.body) {
-    yield { type: "error", message: `LLM ${res.status}: ${(await res.text()).slice(0, 300)}` };
+    const text = await res.text();
+    console.error("[chat]", res.status, text.slice(0, 500));
+    yield { type: "error", message: explainLLMError(res.status, text) };
     return;
   }
   const calls: { id?: string; name: string; args: string }[] = [];
@@ -158,6 +176,20 @@ export function ndjson(gen: AsyncGenerator<ChatEvent>) {
     },
   });
   return new Response(stream, { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-cache" } });
+}
+
+/** Короткий живой запрос к модели: работает ли ключ прямо сейчас. */
+export async function pingLLM(): Promise<{ ok: boolean; message: string; ms: number }> {
+  const t0 = Date.now();
+  try {
+    const res = await post({ messages: [{ role: "user", content: "Ответь одним словом: ок" }], max_tokens: 5 }, AbortSignal.timeout(20_000));
+    const ms = Date.now() - t0;
+    if (res.ok) return { ok: true, message: "Модель отвечает.", ms };
+    const text = await res.text();
+    return { ok: false, message: explainLLMError(res.status, text), ms };
+  } catch (e) {
+    return { ok: false, message: (e as Error).name === "TimeoutError" ? "Модель не ответила за 20 секунд." : String(e), ms: Date.now() - t0 };
+  }
 }
 
 /** Можно ли искать в интернете: встроенный поиск Google есть только у Gemini. */
