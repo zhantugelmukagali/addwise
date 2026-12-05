@@ -16,13 +16,8 @@ export function initials(name: string) {
 export function Logo({ size = 28, withText = true }: { size?: number; withText?: boolean }) {
   return (
     <div className="flex items-center gap-2.5">
-      <div className="ai-gradient grid place-items-center rounded-[9px] shadow-sm shadow-brand/30" style={{ width: size, height: size }}>
-        <svg width={size * 0.58} height={size * 0.58} viewBox="0 0 24 24" fill="none">
-          <path d="M4 19 11 5l3 6" stroke="white" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M8.5 14.5h5" stroke="white" strokeWidth="2.6" strokeLinecap="round" />
-          <path d="M18 9.5l.9 2.1 2.1.9-2.1.9L18 15.5l-.9-2.1-2.1-.9 2.1-.9z" fill="white" />
-        </svg>
-      </div>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/logo.png" alt="Addwise" width={size} height={size} style={{ width: size, height: size }} />
       {withText && <span className="text-[17px] font-semibold tracking-tight">Addwise</span>}
     </div>
   );
@@ -133,7 +128,7 @@ export function Toggle({ on, onChange, size = "md" }: { on: boolean; onChange: (
   );
 }
 
-export function Sparkline({ data, color = "#5b4cf0", width = 84, height = 26 }: { data: number[]; color?: string; width?: number; height?: number }) {
+export function Sparkline({ data, color = "#23609c", width = 84, height = 26 }: { data: number[]; color?: string; width?: number; height?: number }) {
   const max = Math.max(...data, 1);
   const min = Math.min(...data, 0);
   const pts = data.map((v, i) => [(i / (data.length - 1)) * width, height - 2 - ((v - min) / (max - min || 1)) * (height - 4)]);
@@ -205,12 +200,10 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
 export function AiAvatar({ size = 30, thinking }: { size?: number; thinking?: boolean }) {
   return (
     <div className="relative shrink-0" style={{ width: size, height: size }}>
-      {thinking && <div className="ai-gradient absolute -inset-1 animate-pulse rounded-[12px] opacity-30 blur-[6px]" />}
-      <div className="ai-gradient relative grid h-full w-full place-items-center rounded-[10px]">
-        <svg width={size * 0.52} height={size * 0.52} viewBox="0 0 24 24" fill="white">
-          <path d="M12 2l2.2 5.6L20 10l-5.8 2.4L12 18l-2.2-5.6L4 10l5.8-2.4z" />
-          <path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z" opacity=".8" />
-        </svg>
+      {thinking && <div className="ai-gradient absolute -inset-1 animate-pulse rounded-full opacity-25 blur-[6px]" />}
+      <div className="relative grid h-full w-full place-items-center rounded-full border border-line bg-white">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/logo.png" alt="" style={{ width: size * 0.62, height: size * 0.62 }} className={thinking ? "animate-[spin_3s_linear_infinite]" : undefined} />
       </div>
     </div>
   );

@@ -7,6 +7,14 @@ import { CHANNELS, type ChannelId } from "@/lib/data";
 import { cn, tenge } from "@/lib/format";
 import { useStore } from "@/lib/store";
 
+const PLAN = [
+  { when: "Каждый день", title: "Слежу за расходом", body: "Чтобы бюджет не закончился раньше конца месяца" },
+  { when: "День 3", title: "Чищу креативы", body: "Слабые отключаю, вместо них пишу новые" },
+  { when: "День 7", title: "Перераспределяю бюджет", body: "Деньги туда, где заявка дешевле" },
+  { when: "День 14", title: "Смотрю до оплаты", body: "Какой канал приводит учеников, а не просто заявки" },
+  { when: "Раз в неделю", title: "Отчёт вам", body: "Что сделал, почему и что дальше" },
+];
+
 export default function DecisionsPage() {
   const s = useStore();
   const [auto, setAuto] = useState(true);
@@ -17,14 +25,25 @@ export default function DecisionsPage() {
     <>
       <h1 className="mb-6 text-[26px] font-semibold tracking-tight">Решения AI</h1>
       <div className="grid gap-5 lg:grid-cols-[1fr_360px]">
-        <div className="card grid min-h-[320px] place-items-center p-10 text-center">
-          <div>
-            <div className="mx-auto grid size-12 place-items-center rounded-2xl bg-brand-soft text-brand">
-              <ArrowRightLeft className="size-5" />
+        <div className="card p-6">
+          <div className="text-[15px] font-semibold">Как AI будет вести рекламу</div>
+          <div className="mt-5 space-y-1">
+            {PLAN.map((x) => (
+              <div key={x.when} className="flex gap-4 rounded-xl px-1 py-3">
+                <div className="w-[92px] shrink-0 text-[12.5px] font-medium text-brand">{x.when}</div>
+                <div>
+                  <div className="text-[14px] font-semibold">{x.title}</div>
+                  <div className="mt-0.5 text-[13px] leading-snug text-muted">{x.body}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="mt-4 flex items-center gap-3 rounded-xl border border-dashed border-line p-4">
+            <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand">
+              <ArrowRightLeft className="size-4" />
             </div>
-            <div className="mt-4 text-[16px] font-semibold">Решений пока нет</div>
-            <div className="mx-auto mt-1 max-w-[340px] text-[13.5px] text-muted">
-              {s.launched ? "Первые появятся, когда накопятся данные: обычно через 5–7 дней." : "AI начнёт менять бюджет и креативы после запуска рекламы."}
+            <div className="text-[13px] text-muted">
+              {s.launched ? "Первые решения появятся здесь через несколько дней." : "Решения появятся здесь после запуска рекламы."} Каждое можно будет откатить.
             </div>
           </div>
         </div>

@@ -3,10 +3,9 @@
 import { motion } from "motion/react";
 import { Check, Lock, LockOpen } from "lucide-react";
 import { useMemo, useState } from "react";
-import { ForecastRow } from "@/components/blocks";
-import { Badge, Button, ChannelMark, Delta } from "@/components/ui";
+import { Button, ChannelMark, Delta } from "@/components/ui";
 import { CHANNELS, type ChannelId } from "@/lib/data";
-import { forecast, optimize } from "@/lib/model";
+import { optimize } from "@/lib/model";
 import { cn, num, tenge } from "@/lib/format";
 import { useStore } from "@/lib/store";
 
@@ -19,7 +18,6 @@ export default function BudgetPage() {
 
   const changed = draft !== s.budget || Object.keys(locks).length > 0;
   const alloc = useMemo(() => (changed ? optimize(draft, s.profile.price, locks) : s.allocation), [changed, draft, locks, s.profile.price, s.allocation]);
-  const f = forecast(draft, alloc, s.profile.price);
 
   return (
     <>
@@ -86,10 +84,24 @@ export default function BudgetPage() {
         </div>
 
         <div className="card h-fit p-6">
-          <div className="flex items-center gap-2 text-[15px] font-semibold">
-            Прогноз <Badge>±30%</Badge>
+          <div className="text-[15px] font-semibold">Итого</div>
+          <div className="mt-4 space-y-2.5 text-[13.5px]">
+            <div className="flex justify-between">
+              <span className="text-muted">В месяц</span>
+              <span className="font-semibold tnum">{tenge(draft)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted">В день</span>
+              <span className="font-semibold tnum">≈ {tenge(Math.round(draft / 30 / 100) * 100)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted">Списание</span>
+              <span className="font-medium">по факту показов</span>
+            </div>
           </div>
-          <ForecastRow f={f} className="mt-4" />
+          <div className="mt-4 rounded-xl bg-canvas p-3 text-[12.5px] leading-relaxed text-muted">
+            После запуска AI будет перекладывать деньги между каналами в рамках этой суммы.
+          </div>
           {changed && (
             <div className="mt-5 flex gap-2">
               <Button

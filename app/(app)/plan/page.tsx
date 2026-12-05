@@ -1,20 +1,18 @@
 "use client";
 
 import { motion } from "motion/react";
-import { RefreshCw } from "lucide-react";
+import { FlaskConical, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { Button, ChannelMark } from "@/components/ui";
 import { CHANNELS, type Strategy } from "@/lib/data";
 import { postJSON } from "@/lib/director";
 import { tenge } from "@/lib/format";
-import { forecast, range } from "@/lib/model";
 import { useStore } from "@/lib/store";
 
 export default function PlanPage() {
   const s = useStore();
   const [loading, setLoading] = useState(false);
   const st = s.strategy;
-  const f = forecast(s.budget, s.allocation, s.profile.price);
 
   const rebuild = async () => {
     setLoading(true);
@@ -55,7 +53,6 @@ export default function PlanPage() {
           <div className="grid gap-4 md:grid-cols-3">
             {CHANNELS.map((c) => {
               const p = st.channels[c.id];
-              const cf = f.per[c.id];
               return (
                 <div key={c.id} className="card flex flex-col p-5">
                   <div className="flex items-center gap-3">
@@ -68,24 +65,51 @@ export default function PlanPage() {
                   <p className="mt-3 text-[13.5px] leading-relaxed text-ink-2">{p.why}</p>
                   <p className="mt-2 text-[12.5px] text-muted">{p.audience}</p>
                   <div className="mt-auto grid grid-cols-2 gap-2 pt-4">
-                    <Mini label="Бюджет" value={tenge(Math.round(cf.spend / 1000) * 1000)} />
-                    <Mini label="Заявок" value={range(cf.leads)} />
+                    <Mini label="Бюджет" value={tenge(Math.round((s.budget * s.allocation[c.id]) / 1000) * 1000)} />
+                    <Mini label="Доля" value={`${Math.round(s.allocation[c.id] * 100)}%`} />
                   </div>
                 </div>
               );
             })}
           </div>
 
-          <div className="card p-6">
-            <div className="text-[15px] font-semibold">Первая неделя после запуска</div>
-            <ol className="mt-4 space-y-3">
-              {st.firstSteps.map((x, i) => (
-                <li key={i} className="flex gap-3 text-[14px]">
-                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-brand-soft text-[12px] font-semibold text-brand">{i + 1}</span>
-                  {x}
-                </li>
-              ))}
-            </ol>
+          <div className="grid gap-5 lg:grid-cols-3">
+            <div className="card p-6">
+              <div className="flex items-center gap-2 text-[15px] font-semibold">
+                <ChannelMark id="google" size={22} /> Запросы в Google
+              </div>
+              <div className="mt-4 flex flex-wrap gap-1.5">
+                {(st.keywords ?? []).map((k) => (
+                  <span key={k} className="rounded-lg border border-line bg-canvas px-2.5 py-1.5 text-[13px] text-ink-2">
+                    {k}
+                  </span>
+                ))}
+              </div>
+            </div>
+            <div className="card p-6">
+              <div className="flex items-center gap-2 text-[15px] font-semibold">
+                <FlaskConical className="size-4 text-brand" /> Тесты в первый месяц
+              </div>
+              <ul className="mt-4 space-y-3">
+                {(st.tests ?? []).map((x) => (
+                  <li key={x} className="flex gap-2.5 text-[13.5px] leading-snug">
+                    <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-brand" />
+                    {x}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="card p-6">
+              <div className="text-[15px] font-semibold">Первая неделя</div>
+              <ol className="mt-4 space-y-3">
+                {st.firstSteps.map((x, i) => (
+                  <li key={i} className="flex gap-3 text-[13.5px] leading-snug">
+                    <span className="grid size-5 shrink-0 place-items-center rounded-full bg-brand-soft text-[11px] font-semibold text-brand">{i + 1}</span>
+                    {x}
+                  </li>
+                ))}
+              </ol>
+            </div>
           </div>
         </motion.div>
       )}

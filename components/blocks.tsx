@@ -3,7 +3,6 @@
 import { motion } from "motion/react";
 import { CH, CHANNELS, type ChannelId, type Creative } from "@/lib/data";
 import { cn, tenge } from "@/lib/format";
-import { forecast, range } from "@/lib/model";
 import { Badge, ChannelMark, Delta, STATUS_META } from "./ui";
 
 const k = (n: number) => Math.round(n / 1000) * 1000;
@@ -13,16 +12,14 @@ export function AllocationCompare({
   alloc,
   prevBudget,
   prevAlloc,
-  price,
 }: {
   budget: number;
   alloc: Record<ChannelId, number>;
   prevBudget: number;
   prevAlloc: Record<ChannelId, number>;
-  price: number;
+  price?: number;
 }) {
   const max = Math.max(...CHANNELS.map((c) => Math.max(budget * alloc[c.id], prevBudget * prevAlloc[c.id])));
-  const nf = forecast(budget, alloc, price);
   return (
     <div>
       <div className="space-y-2.5">
@@ -50,32 +47,11 @@ export function AllocationCompare({
           );
         })}
       </div>
-      <ForecastRow f={nf} className="mt-4" />
     </div>
   );
 }
 
-export function ForecastRow({ f, className }: { f: ReturnType<typeof forecast>; className?: string }) {
-  return (
-    <div className={cn("grid grid-cols-3 gap-2 rounded-xl bg-canvas p-3", className)}>
-      <Fc label="Заявок в месяц" value={range(f.leads)} />
-      <Fc label="Цена заявки" value={`${range(f.cpl)} ₸`} />
-      <Fc label="Учеников" value={range(f.sales)} />
-    </div>
-  );
-}
-
-function Fc({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <div className="text-[12px] text-muted">{label}</div>
-      <div className="mt-0.5 text-[15px] font-semibold tnum">{value}</div>
-    </div>
-  );
-}
-
-export function PlanTable({ budget, alloc, price }: { budget: number; alloc: Record<ChannelId, number>; price: number }) {
-  const f = forecast(budget, alloc, price);
+export function PlanTable({ budget, alloc }: { budget: number; alloc: Record<ChannelId, number>; price?: number }) {
   return (
     <div className="divide-y divide-line-2">
       {CHANNELS.map((c) => (
@@ -89,10 +65,7 @@ export function PlanTable({ budget, alloc, price }: { budget: number; alloc: Rec
             <div className="text-[14px] font-semibold tnum">{tenge(k(budget * alloc[c.id]))}</div>
             <div className="text-[12px] text-muted tnum">{Math.round(alloc[c.id] * 100)}%</div>
           </div>
-          <div className="hidden w-[110px] text-right sm:block">
-            <div className="text-[14px] font-semibold tnum">{range(f.per[c.id].leads)}</div>
-            <div className="text-[12px] text-muted">заявок</div>
-          </div>
+
         </div>
       ))}
     </div>

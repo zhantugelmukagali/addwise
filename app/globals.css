@@ -3,16 +3,16 @@
 @theme inline {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --color-canvas: #f6f7f9;
-  --color-ink: #0b1220;
+  --color-ink: #0a1430;
   --color-ink-2: #334155;
   --color-muted: #64748b;
   --color-faint: #94a3b8;
   --color-line: #e7e9ee;
   --color-line-2: #f0f2f5;
-  --color-brand: #5b4cf0;
-  --color-brand-600: #4b3de0;
-  --color-brand-soft: #f2f0ff;
-  --color-brand-50: #f8f7ff;
+  --color-brand: #23609c;
+  --color-brand-600: #1b4c7e;
+  --color-brand-soft: #e9f2fa;
+  --color-brand-50: #f4f9fd;
   --color-good: #059669;
   --color-good-soft: #ecfdf5;
   --color-bad: #dc2626;
@@ -29,8 +29,8 @@ body { font-feature-settings: "cv11", "ss01"; -webkit-font-smoothing: antialiase
 .card { background: white; border: 1px solid var(--color-line); border-radius: 16px; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
 .tnum { font-variant-numeric: tabular-nums; }
 
-.ai-gradient { background: linear-gradient(135deg, #5b4cf0 0%, #8b5cf6 55%, #c084fc 100%); }
-.ai-text { background: linear-gradient(90deg, #5b4cf0, #9b5cf6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ai-gradient { background: linear-gradient(135deg, #0a1648 0%, #2c6aa3 58%, #6fbde0 100%); }
+.ai-text { background: linear-gradient(90deg, #0a1648, #3a86be); -webkit-background-clip: text; background-clip: text; color: transparent; }
 
 .shimmer {
   background: linear-gradient(90deg, #94a3b8 0%, #0b1220 40%, #94a3b8 80%);
@@ -54,5 +54,5 @@ body { font-feature-settings: "cv11", "ss01"; -webkit-font-smoothing: antialiase
 @keyframes sk { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 
 input[type="range"].range { -webkit-appearance: none; appearance: none; height: 6px; border-radius: 9999px; background: #e7e9ee; outline: none; }
-input[type="range"].range::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 9999px; background: white; border: 2px solid var(--color-brand); box-shadow: 0 2px 6px rgba(91, 76, 240, .3); cursor: pointer; }
+input[type="range"].range::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 9999px; background: white; border: 2px solid var(--color-brand); box-shadow: 0 2px 6px rgba(35, 96, 156, .3); cursor: pointer; }
 input[type="range"].range::-moz-range-thumb { width: 18px; height: 18px; border-radius: 9999px; background: white; border: 2px solid var(--color-brand); cursor: pointer; }

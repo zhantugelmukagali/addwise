@@ -2,20 +2,32 @@
 
 import Link from "next/link";
 import { motion } from "motion/react";
-import { Check, Clock, Rocket } from "lucide-react";
+import { ArrowRight, Check, Clock, Lightbulb, Rocket } from "lucide-react";
 import { useState } from "react";
-import { ForecastRow, PlanTable } from "@/components/blocks";
+import { CreativeCard, PlanTable } from "@/components/blocks";
 import { Badge, Button, ChannelMark, Modal } from "@/components/ui";
 import { CHANNELS } from "@/lib/data";
-import { tenge } from "@/lib/format";
-import { forecast } from "@/lib/model";
+import { cn, tenge } from "@/lib/format";
 import { useStore } from "@/lib/store";
+
+function addDays(d: number) {
+  const x = new Date();
+  x.setDate(x.getDate() + d);
+  return x.toLocaleDateString("ru-RU", { day: "numeric", month: "short" }).replace(".", "");
+}
+
+const TIMELINE = [
+  { d: 0, title: "Проверка площадками", body: "Instagram, Google и TikTok проверяют объявления" },
+  { d: 2, title: "Первые заявки", body: "Смотрю, какие креативы цепляют" },
+  { d: 3, title: "Чистка креативов", body: "Отключаю слабые, добавляю новые варианты" },
+  { d: 7, title: "Первое перераспределение", body: "Деньги туда, где заявка дешевле" },
+  { d: 14, title: "Первые выводы", body: "Понятно, какой канал приводит учеников" },
+];
 
 export default function DashboardPage() {
   const s = useStore();
   const [confirm, setConfirm] = useState(false);
-  const f = forecast(s.budget, s.allocation, s.profile.price);
-  const drafts = s.creatives.filter((c) => c.status === "draft").length;
+  const insights = s.strategy?.insights ?? [];
 
   const checks = [
     { label: "Стратегия", value: s.strategy ? "Готова" : "Нет", ok: !!s.strategy, href: "/plan" },
@@ -24,25 +36,37 @@ export default function DashboardPage() {
     { label: "Бюджет", value: `${tenge(s.budget)} / мес`, ok: true, href: "/budget" },
   ];
 
+
   return (
     <>
-      <h1 className="mb-6 text-[26px] font-semibold tracking-tight">Обзор</h1>
+      <div className="mb-6 flex items-end justify-between gap-4">
+        <div>
+          <div className="text-[13px] text-muted">{s.profile.name}</div>
+          <h1 className="text-[26px] font-semibold tracking-tight">Обзор</h1>
+        </div>
+        <Badge tone={s.launched ? "warn" : "neutral"} dot className="mb-1.5">
+          {s.launched ? "Кампании на проверке" : "Реклама не запущена"}
+        </Badge>
+      </div>
 
       {!s.launched ? (
-        <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="card p-6">
-          <div className="flex flex-wrap items-start justify-between gap-6">
+        <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="card relative overflow-hidden p-6">
+          <div className="ai-gradient pointer-events-none absolute -right-24 -top-28 size-72 rounded-full opacity-[.1] blur-2xl" />
+          <div className="relative flex flex-wrap items-center justify-between gap-6">
             <div>
-              <div className="text-[18px] font-semibold">Всё готово к запуску</div>
-              <div className="mt-1 text-[13.5px] text-muted">Проверьте и запускайте</div>
+              <div className="text-[19px] font-semibold">Всё готово к запуску</div>
+              <div className="mt-1 text-[14px] text-muted">
+                {CHANNELS.length} канала · {s.creatives.length} креативов · {tenge(s.budget)} в месяц
+              </div>
             </div>
             <Button size="lg" variant="ai" icon={<Rocket className="size-4" />} onClick={() => setConfirm(true)}>
               Запустить рекламу
             </Button>
           </div>
-          <div className="mt-6 grid gap-3 sm:grid-cols-4">
+          <div className="relative mt-6 grid gap-3 sm:grid-cols-4">
             {checks.map((c) => (
-              <Link key={c.label} href={c.href} className="flex items-center gap-3 rounded-xl border border-line px-3.5 py-3 hover:bg-canvas">
-                <span className={`grid size-6 shrink-0 place-items-center rounded-full ${c.ok ? "bg-good-soft text-good" : "bg-line-2 text-faint"}`}>
+              <Link key={c.label} href={c.href} className="flex items-center gap-3 rounded-xl border border-line bg-white px-3.5 py-3 hover:bg-canvas">
+                <span className={cn("grid size-6 shrink-0 place-items-center rounded-full", c.ok ? "bg-good-soft text-good" : "bg-line-2 text-faint")}>
                   <Check className="size-3.5" strokeWidth={3} />
                 </span>
                 <div className="min-w-0">
@@ -86,19 +110,79 @@ export default function DashboardPage() {
         </motion.div>
       )}
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-[1fr_400px]">
-        <div className="card p-6">
-          <div className="mb-4 text-[15px] font-semibold">Медиаплан</div>
-          <PlanTable budget={s.budget} alloc={s.allocation} price={s.profile.price} />
-        </div>
-        <div className="card p-6">
-          <div className="flex items-center gap-2 text-[15px] font-semibold">
-            Прогноз на месяц <Badge>±30%</Badge>
-          </div>
-          <ForecastRow f={f} className="mt-4" />
-          <div className="mt-3 text-[12.5px] text-muted">Оценка по нише. Точнее станет через 7–10 дней после запуска.</div>
+      {/* Таймлайн */}
+      <div className="card mt-5 p-6">
+        <div className="text-[15px] font-semibold">{s.launched ? "Что происходит" : "Что будет после запуска"}</div>
+        <div className="relative mt-6 grid gap-6 sm:grid-cols-5 sm:gap-3">
+          <div className="absolute left-[11px] right-[11px] top-[11px] hidden h-px bg-line sm:block" />
+          {TIMELINE.map((t, i) => {
+            const active = s.launched && i === 0;
+            return (
+              <div key={t.title} className="relative">
+                <div
+                  className={cn(
+                    "relative grid size-[22px] place-items-center rounded-full border-2 bg-white",
+                    active ? "border-brand" : "border-line",
+                  )}
+                >
+                  <span className={cn("size-2 rounded-full", active ? "pulse-dot bg-brand text-brand" : "bg-line")} />
+                </div>
+                <div className="mt-3 text-[12px] font-medium text-brand">{s.launched ? addDays(t.d) : t.d === 0 ? "День запуска" : `+${t.d} ${t.d === 2 || t.d === 3 ? "дня" : "дней"}`}</div>
+                <div className="mt-0.5 text-[14px] font-semibold">{t.title}</div>
+                <div className="mt-0.5 text-[12.5px] leading-snug text-muted">{t.body}</div>
+              </div>
+            );
+          })}
         </div>
       </div>
+
+      <div className="mt-5 grid gap-5 lg:grid-cols-[1fr_400px]">
+        <div className="card p-6">
+          <div className="mb-4 flex items-center justify-between">
+            <div className="text-[15px] font-semibold">Медиаплан</div>
+            <Link href="/budget" className="text-[13px] font-medium text-brand hover:underline">
+              Изменить
+            </Link>
+          </div>
+          <PlanTable budget={s.budget} alloc={s.allocation} />
+        </div>
+
+        <div className="card p-6">
+          <div className="mb-4 flex items-center justify-between">
+            <div className="text-[15px] font-semibold">Креативы</div>
+            <Link href="/creatives" className="text-[13px] font-medium text-brand hover:underline">
+              Все {s.creatives.length}
+            </Link>
+          </div>
+          <div className="grid grid-cols-3 gap-2.5">
+            {s.creatives.slice(0, 3).map((c) => (
+              <CreativeCard key={c.id} c={c} compact />
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {insights.length > 0 && (
+        <div className="mt-5">
+          <div className="mb-3 flex items-center justify-between">
+            <div className="text-[15px] font-semibold">На что я обратил внимание</div>
+            <Link href="/director" className="flex items-center gap-1 text-[13px] font-medium text-brand hover:underline">
+              Обсудить <ArrowRight className="size-3.5" />
+            </Link>
+          </div>
+          <div className="grid gap-4 md:grid-cols-3">
+            {insights.map((x, i) => (
+              <motion.div key={x.title} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }} className="card p-5">
+                <div className="grid size-8 place-items-center rounded-lg bg-brand-soft text-brand">
+                  <Lightbulb className="size-4" />
+                </div>
+                <div className="mt-3 text-[14.5px] font-semibold leading-snug">{x.title}</div>
+                <div className="mt-1 text-[13px] leading-relaxed text-muted">{x.body}</div>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <Modal open={confirm} onClose={() => setConfirm(false)} width={440}>
         <div className="p-6">
@@ -114,7 +198,7 @@ export default function DashboardPage() {
             </div>
             <div className="flex justify-between">
               <span className="text-muted">Креативы</span>
-              <span className="font-medium">{drafts || s.creatives.length}</span>
+              <span className="font-medium">{s.creatives.length}</span>
             </div>
           </div>
           <div className="mt-6 flex justify-end gap-2">

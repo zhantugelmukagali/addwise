@@ -1,14 +1,12 @@
 "use client";
 
 import { nextImage, type ChannelId, type Creative, type Profile, type Strategy } from "./data";
-import { forecast, range } from "./model";
 import type { ChatContext, RawCreative } from "./prompts";
 
 export type Block =
   | { type: "text"; text: string }
   | { type: "allocation"; budget: number; alloc: Record<ChannelId, number>; prevBudget: number; prevAlloc: Record<ChannelId, number>; applied?: boolean }
   | { type: "creatives"; items: Creative[]; saved?: boolean }
-  | { type: "forecast"; budget: number; alloc: Record<ChannelId, number> }
   | { type: "suggest"; items: string[] };
 
 export interface ChatMessage {
@@ -32,7 +30,6 @@ export function buildContext(s: {
   launched: boolean;
   creatives: Creative[];
 }): ChatContext {
-  const f = forecast(s.budget, s.allocation, s.profile.price);
   return {
     profile: s.profile,
     budget: s.budget,
@@ -40,7 +37,6 @@ export function buildContext(s: {
     strategy: s.strategy,
     launched: s.launched,
     creatives: s.creatives.length,
-    forecast: { leads: range(f.leads), cpl: `${range(f.cpl)} ₸`, sales: range(f.sales) },
     today: new Date().toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" }),
   };
 }
@@ -54,7 +50,6 @@ export function toApiMessages(chat: ChatMessage[]) {
         if (b.type === "text") return b.text;
         if (b.type === "allocation") return `[Показал медиаплан на ${b.budget} ₸${b.applied ? ", владелец применил" : ""}]`;
         if (b.type === "creatives") return `[Показал 3 креатива: ${b.items.map((c) => `«${c.headline}»`).join(", ")}${b.saved ? ", владелец сохранил" : ""}]`;
-        if (b.type === "forecast") return "[Показал прогноз]";
         return "";
       });
       return { role: m.role === "user" ? ("user" as const) : ("assistant" as const), content: parts.filter(Boolean).join("\n") };

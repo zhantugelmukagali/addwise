@@ -10,7 +10,7 @@ import { AiAvatar, Button, ChannelMark, Logo } from "@/components/ui";
 import { CHANNELS, DEFAULT_BUDGET, DEFAULT_PROFILE, type ChannelId, type Creative, type Strategy } from "@/lib/data";
 import { postJSON, toCreatives } from "@/lib/director";
 import { cn, num, tenge } from "@/lib/format";
-import { forecast, optimize, range } from "@/lib/model";
+import { optimize } from "@/lib/model";
 import type { RawCreative } from "@/lib/prompts";
 import { useStore } from "@/lib/store";
 
@@ -180,15 +180,6 @@ export default function Onboarding() {
                     <span className="text-[22px] font-semibold text-faint">₸</span>
                   </div>
                   <input type="range" className="range mt-3 w-full" min={100_000} max={2_000_000} step={10_000} value={budget} onChange={(e) => setBudget(Number(e.target.value))} />
-                  {(() => {
-                    const f = forecast(budget, optimize(budget, p.price), p.price);
-                    return (
-                      <div className="mt-5 grid grid-cols-2 gap-2.5">
-                        <Est label="Заявок в месяц" value={range(f.leads)} />
-                        <Est label="Цена заявки" value={`${range(f.cpl)} ₸`} />
-                      </div>
-                    );
-                  })()}
                 </div>
               )}
 
@@ -284,14 +275,6 @@ function Chips({ options, value, onChange }: { options: string[]; value: string[
   );
 }
 
-function Est({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-xl border border-line bg-white p-3">
-      <div className="text-[12px] text-muted">{label}</div>
-      <div className="mt-0.5 text-[17px] font-semibold tnum">{value}</div>
-    </div>
-  );
-}
 
 const BUILD_STEPS = ["Изучаю бизнес и аудиторию", "Выбираю роли каналов", "Распределяю бюджет", "Пишу креативы"];
 
@@ -343,7 +326,7 @@ function Done({ budget, price, creatives, positioning, onOpen }: { budget: numbe
         <div className="mt-10 grid gap-5 md:grid-cols-[1fr_1.25fr]">
           <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="card p-6">
             <div className="mb-4 text-[15px] font-semibold">Медиаплан · {tenge(budget)}</div>
-            <PlanTable budget={budget} alloc={alloc} price={price} />
+            <PlanTable budget={budget} alloc={alloc} />
           </motion.div>
           <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="card p-6">
             <div className="mb-4 text-[15px] font-semibold">Креативы</div>

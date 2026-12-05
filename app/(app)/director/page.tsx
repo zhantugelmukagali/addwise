@@ -2,18 +2,23 @@
 
 import Link from "next/link";
 import { motion } from "motion/react";
-import { ArrowUp, Check, Plus, Square } from "lucide-react";
+import { ArrowUp, CalendarDays, Check, Plus, Square, Target, Wallet, Wand2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { AllocationCompare, CreativeCard, ForecastRow } from "@/components/blocks";
+import { AllocationCompare, CreativeCard } from "@/components/blocks";
 import { AiAvatar, Badge, Button, ChannelMark } from "@/components/ui";
 import { CHANNEL_IDS, CHANNELS, type ChannelId } from "@/lib/data";
 import { buildContext, streamDirector, toApiMessages, toCreatives, type Block, type ChatMessage } from "@/lib/director";
 import { cn, tenge } from "@/lib/format";
-import { forecast, optimize, range } from "@/lib/model";
+import { optimize } from "@/lib/model";
 import type { RawCreative } from "@/lib/prompts";
 import { uid, useStore } from "@/lib/store";
 
-const STARTERS = ["Объясни стратегию", "Сделай креативы под Новый год", "Что будет при 600 000 ₸?", "Сколько заявок ждать?"];
+const STARTERS = [
+  { icon: Target, title: "Объясни стратегию", prompt: "Объясни стратегию простыми словами" },
+  { icon: Wand2, title: "Креативы под Новый год", prompt: "Сделай креативы под Новый год" },
+  { icon: Wallet, title: "Что если 600 000 ₸?", prompt: "Покажи медиаплан на 600 000 ₸" },
+  { icon: CalendarDays, title: "Первая неделя", prompt: "Что ты будешь делать в первую неделю после запуска?" },
+];
 
 interface Pending {
   id: string;
@@ -46,7 +51,6 @@ export default function DirectorPage() {
       const ok = items.filter((x) => CHANNEL_IDS.includes(x.channel as ChannelId) && x.headline).slice(0, 3) as RawCreative[];
       return ok.length ? { type: "creatives", items: toCreatives(ok) } : null;
     }
-    if (name === "show_forecast") return { type: "forecast", budget: s.budget, alloc: s.allocation };
     return null;
   };
 
@@ -118,6 +122,22 @@ export default function DirectorPage() {
           <div className="mx-auto max-w-[780px] space-y-7 px-6 py-8">
             <AiRow>
               <Rich text={welcome} />
+              {s.chat.length === 0 && !busy && (
+                <div className="grid gap-2.5 pt-1 sm:grid-cols-2">
+                  {STARTERS.map((x) => (
+                    <button
+                      key={x.title}
+                      onClick={() => send(x.prompt)}
+                      className="flex items-center gap-3 rounded-xl border border-line bg-white px-3.5 py-3 text-left transition hover:border-brand/40 hover:bg-brand-50 cursor-pointer"
+                    >
+                      <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand">
+                        <x.icon className="size-4" />
+                      </span>
+                      <span className="text-[13.5px] font-medium">{x.title}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </AiRow>
 
             {s.chat.map((m) =>
@@ -155,19 +175,6 @@ export default function DirectorPage() {
 
         <div className="border-t border-line bg-white px-6 pb-5 pt-3">
           <div className="mx-auto max-w-[780px]">
-            {s.chat.length === 0 && !busy && (
-              <div className="mb-2.5 flex flex-wrap gap-1.5">
-                {STARTERS.map((p) => (
-                  <button
-                    key={p}
-                    onClick={() => send(p)}
-                    className="rounded-full border border-line bg-white px-3 py-1.5 text-[12.5px] text-ink-2 hover:border-brand/40 hover:bg-brand-50 hover:text-brand cursor-pointer"
-                  >
-                    {p}
-                  </button>
-                ))}
-              </div>
-            )}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -238,7 +245,7 @@ function BlockView({ b, interactive, onUpdate, error }: { b: Block; interactive:
           <div className="mb-4 text-[13px] font-semibold">
             Медиаплан на {tenge(b.budget)} <span className="font-normal text-muted">· сейчас {tenge(b.prevBudget)}</span>
           </div>
-          <AllocationCompare budget={b.budget} alloc={b.alloc} prevBudget={b.prevBudget} prevAlloc={b.prevAlloc} price={s.profile.price} />
+          <AllocationCompare budget={b.budget} alloc={b.alloc} prevBudget={b.prevBudget} prevAlloc={b.prevAlloc} />
           <div className="mt-4 flex justify-end">
             {b.applied ? (
               <span className="flex items-center gap-1.5 text-[13px] font-medium text-good">
@@ -291,18 +298,6 @@ function BlockView({ b, interactive, onUpdate, error }: { b: Block; interactive:
           </div>
         </div>
       );
-    case "forecast": {
-      const f = forecast(b.budget, b.alloc, s.profile.price);
-      return (
-        <Card>
-          <div className="mb-3 flex items-center gap-2 text-[13px] font-semibold">
-            Прогноз на месяц · {tenge(b.budget)}
-            <Badge>оценка по нише</Badge>
-          </div>
-          <ForecastRow f={f} />
-        </Card>
-      );
-    }
     default:
       return null;
   }
@@ -342,7 +337,6 @@ function Rich({ text }: { text: string }) {
 
 function ContextPanel() {
   const s = useStore();
-  const f = forecast(s.budget, s.allocation, s.profile.price);
   return (
     <aside className="hidden w-[300px] shrink-0 overflow-y-auto border-l border-line bg-white p-5 xl:block">
       <div className="flex items-center justify-between">
@@ -371,11 +365,6 @@ function ContextPanel() {
         ))}
       </div>
 
-      <div className="mt-6 space-y-2 border-t border-line pt-5">
-        <Row label="Заявок в месяц" value={range(f.leads)} />
-        <Row label="Цена заявки" value={`${range(f.cpl)} ₸`} />
-        <Row label="Учеников" value={range(f.sales)} />
-      </div>
 
       {!s.launched && (
         <Link href="/dashboard" className={cn("mt-6 flex h-10 items-center justify-center rounded-xl bg-ink text-[13.5px] font-medium text-white hover:bg-ink/90")}>
@@ -386,11 +375,3 @@ function ContextPanel() {
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex justify-between text-[13px]">
-      <span className="text-muted">{label}</span>
-      <span className="font-medium tnum">{value}</span>
-    </div>
-  );
-}

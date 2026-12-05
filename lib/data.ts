@@ -25,8 +25,8 @@ export const CHANNELS: Channel[] = [
     name: "Meta · Instagram",
     short: "Instagram",
     mark: "M",
-    color: "#2563EB",
-    soft: "#EFF4FF",
+    color: "#E1306C",
+    soft: "#FDEEF3",
     role: "Заявки от родителей",
     benchCpl: 1_900,
     benchSpend: 200_000,
@@ -103,6 +103,9 @@ export interface Strategy {
   segments: { name: string; note: string }[];
   channels: Record<ChannelId, ChannelPlan>;
   firstSteps: string[];
+  insights: { title: string; body: string }[];
+  keywords: string[];
+  tests: string[];
 }
 
 export type CreativeStatus = "draft" | "review" | "active" | "paused";

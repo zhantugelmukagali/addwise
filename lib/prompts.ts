@@ -15,7 +15,6 @@ export interface ChatContext {
   strategy: Strategy | null;
   launched: boolean;
   creatives: number;
-  forecast: { leads: string; cpl: string; sales: string };
   today: string;
 }
 
@@ -46,10 +45,13 @@ export function strategyPrompt(p: Profile, budget: number) {
     "google": {...}, "tiktok": {...}
   },
   "firstSteps": ["что AI сделает в первую неделю после запуска, до 90 символов"],  // 3 пункта
-  "creatives": [{"channel": "meta|google|tiktok", "headline": "до 70 символов", "text": "до 180 символов", "cta": "до 24 символов"}]  // ровно 3, по одному на канал
+  "insights": [{"title": "наблюдение о рынке, сезоне или конкурентах, до 50 символов", "body": "что из этого следует для рекламы, до 140 символов"}],  // 3 пункта, без выдуманных цифр
+  "keywords": ["поисковый запрос для Google"],  // 6 запросов, как реально ищут люди в этом городе
+  "tests": ["гипотеза для A/B-теста в первый месяц, до 90 символов"],  // 3 пункта
+  "creatives": [{"channel": "meta|google|tiktok", "headline": "до 70 символов", "text": "до 180 символов", "cta": "до 24 символов"}]  // ровно 6, по два на канал, разные подходы
 }`,
     },
-    { role: "user" as const, content: `${describe(p)}\nБюджет: ${budget} ₸ в месяц.` },
+    { role: "user" as const, content: `${describe(p)}\nБюджет: ${budget} ₸ в месяц.\nСегодня ${new Date().toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" })}: учитывай сезон.` },
   ];
 }
 
@@ -76,7 +78,6 @@ export function chatSystem(c: ChatContext) {
 Сегодня ${c.today}.
 ${describe(c.profile)}
 Месячный бюджет: ${c.budget} ₸. Распределение: ${alloc}.
-Прогноз на месяц (оценка по нише, точность ±30% до запуска): заявок ${c.forecast.leads}, цена заявки ${c.forecast.cpl}, оплат ${c.forecast.sales}.
 ${c.strategy ? `Позиционирование: ${c.strategy.positioning}. Оффер: ${c.strategy.offer}.` : "Стратегия ещё не составлена."}
 Креативов подготовлено: ${c.creatives}.
 Статус рекламы: ${c.launched ? "запущена только что, кампании на проверке у площадок, статистики пока нет" : "ещё не запущена, аккаунт новый, статистики нет"}.
@@ -86,7 +87,7 @@ ${c.strategy ? `Позиционирование: ${c.strategy.positioning}. О�
 - Каналы: ${CH_LIST}. Других каналов сейчас нет.
 - Если владелец хочет изменить бюджет или спрашивает «что будет при N тенге», вызови propose_budget. Распределение посчитает модель и покажет карточку с кнопкой «Применить».
 - Если просят креативы, объявления, тексты для рекламы, вызови create_creatives: напиши 3 креатива сам, по одному на канал.
-- Если спрашивают про прогноз или ожидания, можешь вызвать show_forecast.
+- Прогнозов заявок, цены заявки и выручки не давай: данных нет. Если спрашивают, скажи, что первые цифры будут через 2–3 дня после запуска, а выводы через 7–10 дней.
 - Перед вызовом инструмента напиши 1–2 предложения от себя. Не пересказывай содержимое карточки.`;
 }
 
@@ -123,18 +124,13 @@ export const CHAT_TOOLS: ToolDef[] = [
       required: ["items"],
     },
   },
-  {
-    name: "show_forecast",
-    description: "Показать карточку с прогнозом на месяц по текущему бюджету.",
-    parameters: { type: "object", properties: {} },
-  },
 ];
 
 // ---------- проверка ответов модели ----------
 
 const str = (v: unknown, max: number, fb = "") => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : fb);
 
-export function cleanCreatives(raw: unknown, fallback: RawCreative[]): RawCreative[] {
+export function cleanCreatives(raw: unknown, fallback: RawCreative[], max = 3): RawCreative[] {
   const list = Array.isArray(raw) ? raw : [];
   const out: RawCreative[] = [];
   for (const r of list) {
@@ -144,7 +140,7 @@ export function cleanCreatives(raw: unknown, fallback: RawCreative[]): RawCreati
     if (!channel || !headline) continue;
     out.push({ channel, headline, text: str(o.text, 240), cta: str(o.cta, 30, "Записаться") });
   }
-  return out.length ? out.slice(0, 3) : fallback;
+  return out.length ? out.slice(0, max) : fallback;
 }
 
 export function cleanStrategy(raw: unknown, fb: Strategy): Strategy {
@@ -167,5 +163,10 @@ export function cleanStrategy(raw: unknown, fb: Strategy): Strategy {
       ]),
     ) as Strategy["channels"],
     firstSteps: steps.length ? steps.slice(0, 3).map((s, i) => str(s, 120, fb.firstSteps[i] ?? "")) : fb.firstSteps,
+    insights: Array.isArray(o.insights) && o.insights.length
+      ? (o.insights as Record<string, unknown>[]).slice(0, 3).map((x, i) => ({ title: str(x?.title, 70, fb.insights[i]?.title), body: str(x?.body, 180, fb.insights[i]?.body) }))
+      : fb.insights,
+    keywords: Array.isArray(o.keywords) && o.keywords.length ? (o.keywords as unknown[]).map((k) => str(k, 60)).filter(Boolean).slice(0, 8) : fb.keywords,
+    tests: Array.isArray(o.tests) && o.tests.length ? (o.tests as unknown[]).map((k) => str(k, 120)).filter(Boolean).slice(0, 3) : fb.tests,
   };
 }
