@@ -71,7 +71,15 @@ export function Paywall() {
         </div>
 
         <div className="mt-6 flex items-center justify-between gap-3">
-          <span className="text-[12.5px] text-muted">Kaspi, карты Visa и Mastercard</span>
+          <button
+            onClick={() => {
+              s.closePaywall();
+              s.openCheckout();
+            }}
+            className="text-left text-[12.5px] text-brand hover:underline cursor-pointer"
+          >
+            В тарифах кредиты включены: от 100 в месяц
+          </button>
           <div className="flex gap-2">
             <Button variant="ghost" onClick={s.closePaywall}>
               Не сейчас

@@ -253,3 +253,58 @@ export interface CalendarPost {
 }
 
 export const CALENDAR_COST = 10;
+
+// ---------- Тарифы ----------
+
+export type PlanId = "start" | "growth" | "pro";
+
+export interface Plan {
+  id: PlanId;
+  name: string;
+  price: number;
+  budgetCap: number;
+  channels: string;
+  credits: number;
+  features: string[];
+  popular?: boolean;
+}
+
+export const PLANS: Plan[] = [
+  {
+    id: "start",
+    name: "Старт",
+    price: 29_900,
+    budgetCap: 300_000,
+    channels: "2 канала",
+    credits: 100,
+    features: ["Стратегия и креативы", "Перераспределение бюджета", "Еженедельный отчёт"],
+  },
+  {
+    id: "growth",
+    name: "Рост",
+    price: 69_900,
+    budgetCap: 1_000_000,
+    channels: "3 канала",
+    credits: 400,
+    features: ["Всё из «Старт»", "Автопилот", "Отчёты в WhatsApp", "Анализ конкурентов каждый месяц"],
+    popular: true,
+  },
+  {
+    id: "pro",
+    name: "Про",
+    price: 149_900,
+    budgetCap: 3_000_000,
+    channels: "Все каналы и филиалы",
+    credits: 1_500,
+    features: ["Всё из «Рост»", "Несколько филиалов", "Приоритетная поддержка"],
+  },
+];
+
+export const planFor = (budget: number): Plan => PLANS.find((p) => budget <= p.budgetCap) ?? PLANS[PLANS.length - 1];
+
+export interface LedgerEntry {
+  id: string;
+  at: number;
+  amount: number; // + пополнение, − списание
+  title: string;
+}

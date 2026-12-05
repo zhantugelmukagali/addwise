@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { DEFAULT_BUDGET, DEFAULT_PROFILE, nextImage, type AudiencePack, type CalendarPost, type ChannelId, type CompetitorReport, type Creative, type GenJob, type Profile, type Strategy } from "./data";
+import { DEFAULT_BUDGET, DEFAULT_PROFILE, nextImage, type AudiencePack, type CalendarPost, type ChannelId, type CompetitorReport, type Creative, type GenJob, type LedgerEntry, type PlanId, type Profile, type Strategy } from "./data";
 import { optimize } from "./model";
 import type { ChatMessage } from "./director";
 
@@ -27,6 +27,8 @@ interface State {
   chat: ChatMessage[];
   credits: number;
   jobs: GenJob[];
+  plan: PlanId | null;
+  ledger: LedgerEntry[];
   audience: AudiencePack | null;
   competitors: CompetitorReport | null;
   calendar: CalendarPost[] | null;
@@ -52,6 +54,8 @@ const DEFAULT_STATE: State = {
   chat: [],
   credits: 0,
   jobs: [],
+  plan: null,
+  ledger: [],
   audience: null,
   competitors: null,
   calendar: null,
@@ -75,7 +79,10 @@ interface Ctx extends State {
   /** Создаёт задачу генерации. Если кредитов не хватает, задача ждёт пополнения. */
   addJob: (j: Omit<GenJob, "id" | "status" | "progress" | "createdAt">) => GenJob;
   /** Списывает кредиты, если хватает. */
-  spend: (cost: number) => boolean;
+  spend: (cost: number, title?: string) => boolean;
+  checkout: { plan?: PlanId; reason?: string } | null;
+  openCheckout: (c?: { plan?: PlanId; reason?: string }) => void;
+  closeCheckout: () => void;
 }
 
 const StoreCtx = createContext<Ctx | null>(null);
@@ -145,16 +152,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const openPaywall = useCallback((p: PaywallState = {}) => setPaywall(p), []);
   const closePaywall = useCallback(() => setPaywall(null), []);
 
-  const spend = useCallback((cost: number) => {
+  const spend = useCallback((cost: number, title = "Генерация") => {
     if (stateRef.current.credits < cost) return false;
-    setState((s) => ({ ...s, credits: s.credits - cost }));
+    setState((s) => ({ ...s, credits: s.credits - cost, ledger: [{ id: uid("tx"), at: Date.now(), amount: -cost, title }, ...s.ledger].slice(0, 100) }));
     return true;
   }, []);
+  const [checkout, setCheckout] = useState<{ plan?: PlanId; reason?: string } | null>(null);
+  const openCheckout = useCallback((c: { plan?: PlanId; reason?: string } = {}) => setCheckout(c), []);
+  const closeCheckout = useCallback(() => setCheckout(null), []);
 
   const addJob = useCallback((j: Omit<GenJob, "id" | "status" | "progress" | "createdAt">) => {
     const can = stateRef.current.credits >= j.cost;
     const job: GenJob = { ...j, id: uid("job"), status: can ? "generating" : "awaiting", progress: 0, createdAt: Date.now() };
-    setState((s) => ({ ...s, credits: can ? s.credits - j.cost : s.credits, jobs: [job, ...s.jobs] }));
+    setState((s) => ({
+      ...s,
+      credits: can ? s.credits - j.cost : s.credits,
+      jobs: [job, ...s.jobs],
+      ledger: can ? [{ id: uid("tx"), at: Date.now(), amount: -j.cost, title: `Генерация: ${j.count} шт.` }, ...s.ledger] : s.ledger,
+    }));
     return job;
   }, []);
 
@@ -167,7 +182,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       let bal = stateRef.current.credits;
       const start = waiting.filter((j) => (bal >= j.cost ? ((bal -= j.cost), true) : false)).map((j) => j.id);
       if (start.length)
-        setState((s) => ({ ...s, credits: bal, jobs: s.jobs.map((x) => (start.includes(x.id) ? { ...x, status: "generating" } : x)) }));
+        setState((s) => ({
+          ...s,
+          credits: bal,
+          jobs: s.jobs.map((x) => (start.includes(x.id) ? { ...x, status: "generating" } : x)),
+          ledger: [
+            ...waiting.filter((j) => start.includes(j.id)).map((j) => ({ id: uid("tx"), at: Date.now(), amount: -j.cost, title: `Генерация: ${j.count} шт.` })),
+            ...s.ledger,
+          ],
+        }));
       const running = stateRef.current.jobs.filter((j) => j.status === "generating");
       if (!running.length) return;
       for (const j of running) {
@@ -196,8 +219,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [hydrated]);
 
   const value = useMemo<Ctx>(
-    () => ({ ...state, hydrated, toasts, set, setChat, toast, dismiss, applyBudget, addCreatives, updateCreative, launch, reset, paywall, openPaywall, closePaywall, addJob, spend }),
-    [state, hydrated, toasts, set, setChat, toast, dismiss, applyBudget, addCreatives, updateCreative, launch, reset, paywall, openPaywall, closePaywall, addJob, spend],
+    () => ({ ...state, hydrated, toasts, set, setChat, toast, dismiss, applyBudget, addCreatives, updateCreative, launch, reset, paywall, openPaywall, closePaywall, addJob, spend, checkout, openCheckout, closeCheckout }),
+    [state, hydrated, toasts, set, setChat, toast, dismiss, applyBudget, addCreatives, updateCreative, launch, reset, paywall, openPaywall, closePaywall, addJob, spend, checkout, openCheckout, closeCheckout],
   );
   return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;
 }

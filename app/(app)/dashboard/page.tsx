@@ -6,7 +6,7 @@ import { ArrowRight, Check, Clock, Lightbulb, Rocket } from "lucide-react";
 import { useState } from "react";
 import { CreativeCard, PlanTable } from "@/components/blocks";
 import { Badge, Button, ChannelMark, Modal } from "@/components/ui";
-import { CHANNELS } from "@/lib/data";
+import { CHANNELS, planFor } from "@/lib/data";
 import { cn, tenge } from "@/lib/format";
 import { useStore } from "@/lib/store";
 
@@ -59,7 +59,7 @@ export default function DashboardPage() {
                 {CHANNELS.length} канала · {s.creatives.length} креативов · {tenge(s.budget)} в месяц
               </div>
             </div>
-            <Button size="lg" variant="ai" icon={<Rocket className="size-4" />} onClick={() => setConfirm(true)}>
+            <Button size="lg" variant="ai" icon={<Rocket className="size-4" />} onClick={() => (s.plan ? setConfirm(true) : s.openCheckout({ plan: planFor(s.budget).id, reason: "launch" }))}>
               Запустить рекламу
             </Button>
           </div>

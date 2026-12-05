@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowRightLeft, CalendarRange, CircleCheck, Image as ImageIcon, Info, LayoutDashboard, RotateCcw, Sparkles, Swords, Target, Wallet, X } from "lucide-react";
+import { ArrowRightLeft, CalendarRange, CreditCard, CircleCheck, Image as ImageIcon, Info, LayoutDashboard, RotateCcw, Sparkles, Swords, Target, Wallet, X } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/format";
 import { initials, Logo } from "./ui";
 import { CreditsBadge, Paywall } from "./Paywall";
+import { Checkout } from "./Checkout";
 
 const NAV = [
   { href: "/director", label: "AI-директор", icon: Sparkles },
@@ -19,6 +20,7 @@ const NAV = [
   { href: "/calendar", label: "Календарь", icon: CalendarRange },
   { href: "/budget", label: "Бюджет", icon: Wallet },
   { href: "/decisions", label: "Решения AI", icon: ArrowRightLeft },
+  { href: "/billing", label: "Тариф и оплата", icon: CreditCard },
 ];
 
 export function Shell({ children }: { children: ReactNode }) {
@@ -87,6 +89,7 @@ export function Shell({ children }: { children: ReactNode }) {
       </div>
       <Toasts />
       <Paywall />
+      <Checkout />
     </div>
   );
 }
