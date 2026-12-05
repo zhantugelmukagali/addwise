@@ -19,7 +19,7 @@ npm run dev
 | `AI_API_KEY` | ключ провайдера (обязательно) |
 | `AI_BASE_URL` | по умолчанию Gemini: `https://generativelanguage.googleapis.com/v1beta/openai` |
 | `AI_MODEL` | по умолчанию `gemini-flash-latest` |
-| `AI_REASONING_EFFORT` | необязательно: `low`, чтобы модель отвечала быстрее |
+| `AI_REASONING_EFFORT` | по умолчанию для Gemini `minimal` (быстрые ответы); `low`/`medium` — умнее, но медленнее; `off` — настройка модели |
 
 Запасной бесплатный вариант: Groq (`https://api.groq.com/openai/v1`, модель `openai/gpt-oss-120b`). Без ключа работает сценарный режим.
 

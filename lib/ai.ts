@@ -32,9 +32,29 @@ function headers() {
   };
 }
 
+// Gemini по умолчанию долго «размышляет» перед ответом. Для чата и коротких
+// задач это лишнее: просим минимальный уровень, если не задан явно.
+function reasoning(): string | null {
+  const v = process.env.AI_REASONING_EFFORT;
+  if (v === "off" || v === "default") return null;
+  if (v) return v;
+  return base().includes("generativelanguage.googleapis.com") ? "minimal" : null;
+}
+
 async function post(body: Record<string, unknown>, signal?: AbortSignal) {
-  const extra = process.env.AI_REASONING_EFFORT ? { reasoning_effort: process.env.AI_REASONING_EFFORT } : {};
-  return fetch(`${base()}/chat/completions`, { method: "POST", headers: headers(), body: JSON.stringify({ model: model(), ...extra, ...body }), signal });
+  const send = (withReasoning: boolean) => {
+    const r = withReasoning ? reasoning() : null;
+    return fetch(`${base()}/chat/completions`, {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ model: model(), ...(r ? { reasoning_effort: r } : {}), ...body }),
+      signal,
+    });
+  };
+  const res = await send(true);
+  // Если модель не поддерживает этот уровень размышления — повторяем без него.
+  if (res.status === 400 && reasoning()) return send(false);
+  return res;
 }
 
 /** Запрос, который должен вернуть JSON-объект. */
