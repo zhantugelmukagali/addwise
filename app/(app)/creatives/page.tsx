@@ -1,11 +1,10 @@
 "use client";
 
-import { motion } from "motion/react";
-import { Wand2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useState } from "react";
 import { CreativeCard } from "@/components/blocks";
 import { CreativePreview } from "@/components/CreativePreview";
-import { Button, ChannelMark, Modal } from "@/components/ui";
+import { Button, ChannelMark, Modal, PageHeader } from "@/components/ui";
 import { CH, CHANNELS, type ChannelId, type Creative } from "@/lib/data";
 import { postJSON, toCreatives } from "@/lib/director";
 import { cn } from "@/lib/format";
@@ -21,27 +20,33 @@ export default function CreativesPage() {
 
   return (
     <>
-      <div className="mb-6 flex items-center justify-between gap-4">
-        <h1 className="text-[26px] font-semibold tracking-tight">Креативы</h1>
-        <Button variant="ai" icon={<Wand2 className="size-4" />} onClick={() => setGen(true)}>
-          Сгенерировать
-        </Button>
-      </div>
+      <PageHeader
+        title="Креативы"
+        actions={
+          <Button variant="primary" icon={<Plus className="size-3.5" />} onClick={() => setGen(true)}>
+            Новые креативы
+          </Button>
+        }
+      />
 
-      <div className="mb-5 flex flex-wrap gap-1.5">
-        {(["all", ...CHANNELS.map((c) => c.id)] as (ChannelId | "all")[]).map((id) => (
-          <button
-            key={id}
-            onClick={() => setTab(id)}
-            className={cn(
-              "flex items-center gap-2 rounded-full border px-3 py-1.5 text-[13px] transition cursor-pointer",
-              tab === id ? "border-ink bg-ink text-white" : "border-line bg-white text-ink-2 hover:bg-canvas",
-            )}
-          >
-            {id !== "all" && <ChannelMark id={id} size={16} />}
-            {id === "all" ? "Все" : CH[id].short}
-          </button>
-        ))}
+      <div className="mb-5 flex gap-1 border-b border-line">
+        {(["all", ...CHANNELS.map((c) => c.id)] as (ChannelId | "all")[]).map((id) => {
+          const count = id === "all" ? s.creatives.length : s.creatives.filter((c) => c.channel === id).length;
+          return (
+            <button
+              key={id}
+              onClick={() => setTab(id)}
+              className={cn(
+                "-mb-px flex items-center gap-1.5 border-b-2 px-2.5 pb-2.5 text-[13px] cursor-pointer",
+                tab === id ? "border-ink font-medium text-ink" : "border-transparent text-muted hover:text-ink",
+              )}
+            >
+              {id !== "all" && <ChannelMark id={id} size={14} />}
+              {id === "all" ? "Все" : CH[id].short}
+              <span className="text-faint tnum">{count}</span>
+            </button>
+          );
+        })}
       </div>
 
       {list.length ? (
@@ -51,7 +56,13 @@ export default function CreativesPage() {
           ))}
         </div>
       ) : (
-        <div className="card p-10 text-center text-muted">Креативов пока нет</div>
+        <div className="panel p-10 text-center">
+          <div className="text-[14px] font-medium">Здесь пока пусто</div>
+          <div className="mt-1 text-[13px] text-muted">Попросите AI написать креативы для этого канала</div>
+          <Button className="mt-4" onClick={() => setGen(true)}>
+            Новые креативы
+          </Button>
+        </div>
       )}
 
       <CreativePreview
@@ -60,15 +71,16 @@ export default function CreativesPage() {
         onSave={(c) => {
           s.updateCreative(c.id, { headline: c.headline, text: c.text, cta: c.cta });
           setOpen(null);
-          s.toast({ tone: "success", title: "Сохранено" });
+          s.toast({ tone: "success", title: "Креатив сохранён" });
         }}
         onDelete={(c) => {
           s.set({ creatives: s.creatives.filter((x) => x.id !== c.id) });
           setOpen(null);
+          s.toast({ tone: "success", title: "Креатив удалён" });
         }}
       />
 
-      <Modal open={gen} onClose={() => setGen(false)} width={820}>
+      <Modal open={gen} onClose={() => setGen(false)} width={760}>
         {gen && <Generate onClose={() => setGen(false)} />}
       </Modal>
     </>
@@ -99,90 +111,88 @@ function Generate({ onClose }: { onClose: () => void }) {
     }
   };
 
-  if (phase === "brief")
-    return (
-      <div className="p-7">
-        <div className="text-[18px] font-semibold">Новые креативы</div>
-        <label className="mt-5 block text-[13px] font-medium">Повод</label>
-        <input
-          value={theme}
-          onChange={(e) => setTheme(e.target.value)}
-          placeholder="Необязательно"
-          className="mt-1.5 h-11 w-full rounded-xl border border-line px-3.5 text-[14.5px] outline-none focus:border-brand/50 focus:ring-4 focus:ring-brand/10"
-        />
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {IDEAS.map((p) => (
-            <button key={p} onClick={() => setTheme(p)} className="rounded-full bg-line-2 px-2.5 py-1 text-[12px] text-ink-2 hover:bg-brand-soft hover:text-brand cursor-pointer">
-              {p}
-            </button>
-          ))}
-        </div>
-        <label className="mt-5 block text-[13px] font-medium">Тон</label>
-        <div className="mt-1.5 flex gap-2">
-          {TONES.map((t) => (
-            <button
-              key={t}
-              onClick={() => setTone(t)}
-              className={cn("rounded-xl border px-3 py-2 text-[13px] cursor-pointer", tone === t ? "border-brand bg-brand-50 text-brand" : "border-line hover:bg-canvas")}
-            >
-              {t}
-            </button>
-          ))}
-        </div>
-        {error && <div className="mt-4 text-[13px] text-bad">{error}</div>}
-        <div className="mt-7 flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>
-            Отмена
-          </Button>
-          <Button variant="ai" icon={<Wand2 className="size-4" />} onClick={run}>
-            Сгенерировать
-          </Button>
-        </div>
+  return (
+    <div>
+      <div className="border-b border-line px-5 py-4">
+        <div className="text-[15px] font-semibold">Новые креативы</div>
+        <div className="text-[12.5px] text-muted">По одному для Instagram, Google и TikTok</div>
       </div>
-    );
 
-  if (phase === "loading")
-    return (
-      <div className="p-7">
-        <div className="shimmer text-[15px] font-semibold">Пишу креативы…</div>
-        <div className="mt-5 grid grid-cols-3 gap-3">
+      {phase === "brief" && (
+        <div className="p-5">
+          <label htmlFor="theme" className="text-[13px] font-medium">
+            Повод
+          </label>
+          <input
+            id="theme"
+            value={theme}
+            onChange={(e) => setTheme(e.target.value)}
+            placeholder="Например, набор в зимнюю группу"
+            className="mt-1.5 h-9 w-full rounded-md border border-line px-3 text-[14px] outline-none focus:border-[#b9c3d0]"
+          />
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {IDEAS.map((p) => (
+              <button key={p} onClick={() => setTheme(p)} className="rounded border border-line px-2 py-0.5 text-[12px] text-muted hover:text-ink cursor-pointer">
+                {p}
+              </button>
+            ))}
+          </div>
+          <div className="mt-5 text-[13px] font-medium">Тон</div>
+          <div className="mt-1.5 inline-flex rounded-md border border-line p-0.5">
+            {TONES.map((t) => (
+              <button key={t} onClick={() => setTone(t)} className={cn("rounded px-3 py-1 text-[13px] cursor-pointer", tone === t ? "bg-ink text-white" : "text-muted hover:text-ink")}>
+                {t}
+              </button>
+            ))}
+          </div>
+          {error && <div className="mt-4 text-[13px] text-bad">{error}</div>}
+        </div>
+      )}
+
+      {phase === "loading" && (
+        <div className="grid grid-cols-3 gap-3 p-5">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="overflow-hidden rounded-xl border border-line">
+            <div key={i} className="overflow-hidden rounded-lg border border-line">
               <div className="skeleton aspect-[4/3]" />
               <div className="space-y-1.5 p-3">
+                <div className="skeleton h-2.5 w-1/3 rounded" />
                 <div className="skeleton h-3 w-full rounded" />
                 <div className="skeleton h-3 w-2/3 rounded" />
               </div>
             </div>
           ))}
         </div>
-      </div>
-    );
+      )}
 
-  return (
-    <div className="p-7">
-      <div className="text-[18px] font-semibold">Готово</div>
-      <div className="mt-5 grid gap-4 sm:grid-cols-3">
-        {items.map((c, i) => (
-          <motion.div key={c.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.12 }}>
-            <CreativeCard c={c} />
-          </motion.div>
-        ))}
-      </div>
-      <div className="mt-6 flex justify-end gap-2">
-        <Button variant="secondary" onClick={run}>
-          Ещё варианты
-        </Button>
-        <Button
-          variant="ai"
-          onClick={() => {
-            s.addCreatives(items.map((c) => ({ ...c, status: s.launched ? "review" : "draft" })));
-            s.toast({ tone: "success", title: s.launched ? "Отправлены на проверку" : "Добавлены" });
-            onClose();
-          }}
-        >
-          {s.launched ? "Запустить" : "Добавить"}
-        </Button>
+      {phase === "result" && (
+        <div className="grid gap-3 p-5 sm:grid-cols-3">
+          {items.map((c) => (
+            <CreativeCard key={c.id} c={c} />
+          ))}
+        </div>
+      )}
+
+      <div className="flex justify-end gap-2 border-t border-line px-5 py-3">
+        <Button onClick={onClose}>Отмена</Button>
+        {phase === "result" ? (
+          <>
+            <Button onClick={run}>Другие варианты</Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                s.addCreatives(items.map((c) => ({ ...c, status: s.launched ? "review" : "draft" })));
+                s.toast({ tone: "success", title: "Креативы добавлены" });
+                onClose();
+              }}
+            >
+              Добавить
+            </Button>
+          </>
+        ) : (
+          <Button variant="primary" loading={phase === "loading"} onClick={run}>
+            Написать
+          </Button>
+        )}
       </div>
     </div>
   );

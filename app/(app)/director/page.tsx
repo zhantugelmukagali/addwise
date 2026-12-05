@@ -1,10 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { motion } from "motion/react";
-import { ArrowUp, CalendarDays, Check, Plus, Square, Target, Wallet, Wand2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { AllocationCompare, CreativeCard } from "@/components/blocks";
+import { ArrowUp, Check, Square } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { AllocationBar, AllocationCompare, CreativeCard } from "@/components/blocks";
 import { AiAvatar, Badge, Button, ChannelMark } from "@/components/ui";
 import { CHANNEL_IDS, CHANNELS, type ChannelId } from "@/lib/data";
 import { buildContext, streamDirector, toApiMessages, toCreatives, type Block, type ChatMessage } from "@/lib/director";
@@ -14,10 +13,10 @@ import type { RawCreative } from "@/lib/prompts";
 import { uid, useStore } from "@/lib/store";
 
 const STARTERS = [
-  { icon: Target, title: "Объясни стратегию", prompt: "Объясни стратегию простыми словами" },
-  { icon: Wand2, title: "Креативы под Новый год", prompt: "Сделай креативы под Новый год" },
-  { icon: Wallet, title: "Что если 600 000 ₸?", prompt: "Покажи медиаплан на 600 000 ₸" },
-  { icon: CalendarDays, title: "Первая неделя", prompt: "Что ты будешь делать в первую неделю после запуска?" },
+  "Объясни стратегию простыми словами",
+  "Сделай креативы под Новый год",
+  "Покажи медиаплан на 600 000 ₸",
+  "Что ты будешь делать в первую неделю после запуска?",
 ];
 
 interface Pending {
@@ -43,8 +42,7 @@ export default function DirectorPage() {
     const a = (args ?? {}) as Record<string, unknown>;
     if (name === "propose_budget") {
       const budget = Math.round(Math.min(10_000_000, Math.max(50_000, Number(a.budget) || 0)) / 1000) * 1000;
-      if (!budget) return null;
-      return { type: "allocation", budget, alloc: optimize(budget, s.profile.price), prevBudget: s.budget, prevAlloc: s.allocation };
+      return budget ? { type: "allocation", budget, alloc: optimize(budget, s.profile.price), prevBudget: s.budget, prevAlloc: s.allocation } : null;
     }
     if (name === "create_creatives") {
       const items = (Array.isArray(a.items) ? a.items : []) as Partial<RawCreative>[];
@@ -61,8 +59,8 @@ export default function DirectorPage() {
     const history = [...s.chat, user];
     s.setChat(() => history);
     setInput("");
-    const p: Pending = { id: uid("m"), text: "", blocks: [], started: false };
-    setPending(p);
+    const id = uid("m");
+    setPending({ id, text: "", blocks: [], started: false });
     const ctrl = new AbortController();
     abort.current = ctrl;
     let acc = "";
@@ -77,7 +75,7 @@ export default function DirectorPage() {
             const b = toolBlock(e.name, e.args);
             if (b) blocks.push(b);
           } else if (e.type === "error") failed = true;
-          setPending({ id: p.id, text: acc, blocks: [...blocks], started: true });
+          setPending({ id, text: acc, blocks: [...blocks], started: true });
         },
         ctrl.signal,
       );
@@ -87,11 +85,12 @@ export default function DirectorPage() {
     const final: Block[] = [];
     if (acc.trim()) final.push({ type: "text", text: acc.trim() });
     final.push(...blocks);
-    if (!final.length || (failed && !acc.trim())) {
-      s.setChat((m) => [...m, { id: p.id, role: "ai", error: true, blocks: [{ type: "text", text: "Не получилось ответить. Попробуйте ещё раз." }] }]);
-    } else {
-      s.setChat((m) => [...m, { id: p.id, role: "ai", blocks: final }]);
-    }
+    s.setChat((m) => [
+      ...m,
+      !final.length || (failed && !acc.trim())
+        ? { id, role: "ai", error: true, blocks: [{ type: "text", text: "Не удалось получить ответ. Отправьте сообщение ещё раз." }] }
+        : { id, role: "ai", blocks: final },
+    ]);
     setPending(null);
     abort.current = null;
   };
@@ -100,40 +99,34 @@ export default function DirectorPage() {
     s.setChat((m) => m.map((x) => (x.id === msgId ? { ...x, blocks: x.blocks.map((b, i) => (i === idx ? ({ ...b, ...patch } as Block) : b)) } : x)));
 
   const welcome = s.launched
-    ? `Реклама запущена, кампании на проверке у площадок. Первые данные появятся через 2–3 дня. Пока могу поменять бюджет или подготовить новые креативы.`
-    : `Стратегия для **${s.profile.name}** готова. Реклама ещё не запущена: можно обсудить план, поменять бюджет или сделать новые креативы.`;
+    ? "Объявления на проверке у площадок, первые данные будут через 2–3 дня. Пока могу поменять бюджет или подготовить новые креативы."
+    : `Стратегия для ${s.profile.name} готова, реклама ещё не запущена. Можно обсудить план, поменять бюджет или сделать новые креативы.`;
 
   return (
     <div className="flex h-full">
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex items-center justify-between border-b border-line bg-white px-6 py-3">
-          <div className="flex items-center gap-3">
-            <AiAvatar size={32} thinking={busy} />
-            <div className="text-[14.5px] font-semibold">AI-директор</div>
-          </div>
+      <div className="flex min-w-0 flex-1 flex-col bg-white">
+        <div className="flex h-12 shrink-0 items-center justify-between border-b border-line px-6">
+          <h1 className="text-[14px] font-semibold">AI-директор</h1>
           {s.chat.length > 0 && (
-            <Button size="sm" variant="ghost" icon={<Plus className="size-4" />} disabled={busy} onClick={() => s.setChat(() => [])}>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => s.setChat(() => [])}>
               Новый диалог
             </Button>
           )}
         </div>
 
         <div ref={scroller} className="flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-[780px] space-y-7 px-6 py-8">
+          <div className="mx-auto max-w-[720px] space-y-6 px-6 py-8">
             <AiRow>
-              <Rich text={welcome} />
+              <Text text={welcome} />
               {s.chat.length === 0 && !busy && (
-                <div className="grid gap-2.5 pt-1 sm:grid-cols-2">
+                <div className="mt-4 overflow-hidden rounded-md border border-line">
                   {STARTERS.map((x) => (
                     <button
-                      key={x.title}
-                      onClick={() => send(x.prompt)}
-                      className="flex items-center gap-3 rounded-xl border border-line bg-white px-3.5 py-3 text-left transition hover:border-brand/40 hover:bg-brand-50 cursor-pointer"
+                      key={x}
+                      onClick={() => send(x)}
+                      className="block w-full border-b border-line-2 px-3.5 py-2.5 text-left text-[13.5px] text-ink-2 last:border-0 hover:bg-canvas cursor-pointer"
                     >
-                      <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand">
-                        <x.icon className="size-4" />
-                      </span>
-                      <span className="text-[13.5px] font-medium">{x.title}</span>
+                      {x}
                     </button>
                   ))}
                 </div>
@@ -146,23 +139,23 @@ export default function DirectorPage() {
               ) : (
                 <AiRow key={m.id}>
                   {m.blocks.map((b, i) => (
-                    <BlockView key={i} b={b} interactive onUpdate={(patch) => updateBlock(m.id, i, patch)} error={m.error} />
+                    <BlockView key={i} b={b} interactive error={m.error} onUpdate={(patch) => updateBlock(m.id, i, patch)} />
                   ))}
                 </AiRow>
               ),
             )}
 
             {pending && (
-              <AiRow thinking>
+              <AiRow>
                 {!pending.started ? (
-                  <div className="shimmer pt-0.5 text-[14px] font-medium">Думаю…</div>
+                  <div className="dots pt-2" aria-label="Пишет">
+                    <span />
+                    <span />
+                    <span />
+                  </div>
                 ) : (
                   <>
-                    {pending.text && (
-                      <div className="caret">
-                        <Rich text={pending.text} />
-                      </div>
-                    )}
+                    {pending.text && <Text text={pending.text} />}
                     {pending.blocks.map((b, i) => (
                       <BlockView key={i} b={b} interactive={false} onUpdate={() => {}} />
                     ))}
@@ -173,39 +166,37 @@ export default function DirectorPage() {
           </div>
         </div>
 
-        <div className="border-t border-line bg-white px-6 pb-5 pt-3">
-          <div className="mx-auto max-w-[780px]">
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                send(input);
+        <div className="px-6 pb-5">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              send(input);
+            }}
+            className="mx-auto flex max-w-[720px] items-end gap-2 rounded-lg border border-line bg-white p-1.5 pl-3.5 focus-within:border-[#b9c3d0]"
+          >
+            <textarea
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  send(input);
+                }
               }}
-              className="flex items-end gap-2 rounded-2xl border border-line bg-white p-2 pl-4 shadow-[0_4px_20px_-6px_rgba(15,23,42,.1)] focus-within:border-brand/50 focus-within:ring-4 focus-within:ring-brand/10"
-            >
-              <textarea
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
-                    e.preventDefault();
-                    send(input);
-                  }
-                }}
-                rows={1}
-                placeholder="Напишите сообщение…"
-                className="max-h-40 min-h-9 flex-1 resize-none bg-transparent py-2 text-[14.5px] outline-none placeholder:text-faint"
-              />
-              {busy ? (
-                <button type="button" onClick={() => abort.current?.abort()} className="grid size-9 place-items-center rounded-[10px] bg-ink text-white cursor-pointer" title="Остановить">
-                  <Square className="size-3.5" fill="white" />
-                </button>
-              ) : (
-                <button type="submit" disabled={!input.trim()} className="ai-gradient grid size-9 place-items-center rounded-[10px] text-white transition disabled:opacity-40 cursor-pointer">
-                  <ArrowUp className="size-4" strokeWidth={2.5} />
-                </button>
-              )}
-            </form>
-          </div>
+              rows={1}
+              placeholder="Сообщение AI-директору"
+              className="max-h-40 min-h-8 flex-1 resize-none bg-transparent py-1.5 text-[14px] outline-none placeholder:text-faint"
+            />
+            {busy ? (
+              <button type="button" onClick={() => abort.current?.abort()} aria-label="Остановить" className="grid size-8 place-items-center rounded-md bg-ink text-white cursor-pointer">
+                <Square className="size-3" fill="white" />
+              </button>
+            ) : (
+              <button type="submit" aria-label="Отправить" disabled={!input.trim()} className="grid size-8 place-items-center rounded-md bg-ink text-white transition-opacity disabled:opacity-30 cursor-pointer">
+                <ArrowUp className="size-4" />
+              </button>
+            )}
+          </form>
         </div>
       </div>
       <ContextPanel />
@@ -213,124 +204,116 @@ export default function DirectorPage() {
   );
 }
 
-function AiRow({ children, thinking }: { children: React.ReactNode; thinking?: boolean }) {
+function AiRow({ children }: { children: ReactNode }) {
   return (
-    <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="flex gap-3.5">
-      <AiAvatar size={30} thinking={thinking} />
-      <div className="min-w-0 flex-1 space-y-3.5 pt-1">{children}</div>
-    </motion.div>
+    <div className="flex gap-3">
+      <AiAvatar size={24} />
+      <div className="min-w-0 flex-1 space-y-3 pt-0.5">{children}</div>
+    </div>
   );
 }
 
 function UserRow({ text }: { text: string }) {
   return (
-    <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="flex justify-end">
-      <div className="max-w-[75%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-ink px-4 py-2.5 text-[14.5px] leading-relaxed text-white">{text}</div>
-    </motion.div>
+    <div className="flex justify-end">
+      <div className="max-w-[80%] whitespace-pre-wrap rounded-lg bg-line-2 px-3.5 py-2 text-[14px] leading-relaxed">{text}</div>
+    </div>
   );
 }
 
 function BlockView({ b, interactive, onUpdate, error }: { b: Block; interactive: boolean; onUpdate: (p: Partial<Block>) => void; error?: boolean }) {
   const s = useStore();
-  switch (b.type) {
-    case "text":
-      return (
-        <div className={error ? "text-muted" : undefined}>
-          <Rich text={b.text} />
+  if (b.type === "text")
+    return (
+      <div className={error ? "text-muted" : undefined}>
+        <Text text={b.text} />
+      </div>
+    );
+  if (b.type === "allocation")
+    return (
+      <div className="rounded-md border border-line">
+        <div className="flex h-10 items-center justify-between border-b border-line px-3.5 text-[13px]">
+          <span className="font-medium">Медиаплан на {tenge(b.budget)}</span>
+          {b.applied ? (
+            <span className="flex items-center gap-1 text-[12.5px] text-good">
+              <Check className="size-3.5" /> Применён
+            </span>
+          ) : (
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={!interactive}
+              onClick={() => {
+                s.applyBudget(b.budget, b.alloc);
+                onUpdate({ applied: true });
+                s.toast({ tone: "success", title: "Бюджет изменён", body: `${tenge(b.budget)} в месяц` });
+              }}
+            >
+              Применить
+            </Button>
+          )}
         </div>
-      );
-    case "allocation":
-      return (
-        <Card>
-          <div className="mb-4 text-[13px] font-semibold">
-            Медиаплан на {tenge(b.budget)} <span className="font-normal text-muted">· сейчас {tenge(b.prevBudget)}</span>
-          </div>
+        <div className="px-3.5 py-2.5">
           <AllocationCompare budget={b.budget} alloc={b.alloc} prevBudget={b.prevBudget} prevAlloc={b.prevAlloc} />
-          <div className="mt-4 flex justify-end">
-            {b.applied ? (
-              <span className="flex items-center gap-1.5 text-[13px] font-medium text-good">
-                <Check className="size-4" /> Применено
-              </span>
-            ) : (
-              <Button
-                size="sm"
-                variant="ai"
-                disabled={!interactive}
-                onClick={() => {
-                  s.applyBudget(b.budget, b.alloc);
-                  onUpdate({ applied: true });
-                  s.toast({ tone: "success", title: "Бюджет обновлён", body: `${tenge(b.budget)} в месяц` });
-                }}
-              >
-                Применить
-              </Button>
-            )}
-          </div>
-        </Card>
-      );
-    case "creatives":
-      return (
-        <div>
-          <div className="grid gap-3 sm:grid-cols-3">
-            {b.items.map((c) => (
-              <CreativeCard key={c.id} c={c} compact />
-            ))}
-          </div>
-          <div className="mt-3 flex justify-end">
-            {b.saved ? (
-              <Link href="/creatives" className="flex items-center gap-1.5 text-[13px] font-medium text-good">
-                <Check className="size-4" /> Добавлены в креативы
-              </Link>
-            ) : (
-              <Button
-                size="sm"
-                variant="ai"
-                disabled={!interactive}
-                onClick={() => {
-                  s.addCreatives(b.items.map((c) => ({ ...c, status: s.launched ? "review" : "draft" })));
-                  onUpdate({ saved: true });
-                  s.toast({ tone: "success", title: s.launched ? "Отправлены на проверку" : "Добавлены в креативы" });
-                }}
-              >
-                {s.launched ? "Запустить" : "Добавить в креативы"}
-              </Button>
-            )}
-          </div>
         </div>
-      );
-    default:
-      return null;
-  }
+      </div>
+    );
+  if (b.type === "creatives")
+    return (
+      <div>
+        <div className="grid gap-2.5 sm:grid-cols-3">
+          {b.items.map((c) => (
+            <CreativeCard key={c.id} c={c} compact />
+          ))}
+        </div>
+        <div className="mt-2.5 flex justify-end">
+          {b.saved ? (
+            <Link href="/creatives" className="flex items-center gap-1 text-[12.5px] text-good hover:underline">
+              <Check className="size-3.5" /> Добавлены в креативы
+            </Link>
+          ) : (
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={!interactive}
+              onClick={() => {
+                s.addCreatives(b.items.map((c) => ({ ...c, status: s.launched ? "review" : "draft" })));
+                onUpdate({ saved: true });
+                s.toast({ tone: "success", title: "Креативы добавлены" });
+              }}
+            >
+              Добавить в креативы
+            </Button>
+          )}
+        </div>
+      </div>
+    );
+  return null;
 }
 
-function Card({ children }: { children: React.ReactNode }) {
+function Text({ text }: { text: string }) {
   return (
-    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="card p-4">
-      {children}
-    </motion.div>
-  );
-}
-
-function Rich({ text }: { text: string }) {
-  return (
-    <div className="text-[14.5px] leading-[1.65] text-ink">
-      {text.split("\n").map((line, li) =>
-        line.trim() === "" ? (
-          <div key={li} className="h-2.5" />
-        ) : (
-          <p key={li}>
-            {line.split(/(\*\*[^*]+\*\*)/g).map((part, pi) =>
-              part.startsWith("**") && part.endsWith("**") ? (
-                <strong key={pi} className="font-semibold">
-                  {part.slice(2, -2)}
-                </strong>
-              ) : (
-                <span key={pi}>{part.replace(/\*\*/g, "")}</span>
-              ),
-            )}
+    <div className="space-y-2 text-[14px] leading-[1.65] text-ink">
+      {text
+        .split(/\n{2,}/)
+        .map((para, pi) => (
+          <p key={pi}>
+            {para.split("\n").map((line, li, arr) => (
+              <span key={li}>
+                {line.split(/(\*\*[^*]+\*\*)/g).map((part, k) =>
+                  part.startsWith("**") && part.endsWith("**") ? (
+                    <strong key={k} className="font-semibold">
+                      {part.slice(2, -2)}
+                    </strong>
+                  ) : (
+                    <span key={k}>{part.replace(/\*\*/g, "")}</span>
+                  ),
+                )}
+                {li < arr.length - 1 && <br />}
+              </span>
+            ))}
           </p>
-        ),
-      )}
+        ))}
     </div>
   );
 }
@@ -338,40 +321,51 @@ function Rich({ text }: { text: string }) {
 function ContextPanel() {
   const s = useStore();
   return (
-    <aside className="hidden w-[300px] shrink-0 overflow-y-auto border-l border-line bg-white p-5 xl:block">
-      <div className="flex items-center justify-between">
-        <span className="text-[13px] text-muted">Статус</span>
-        <Badge tone={s.launched ? "warn" : "neutral"} dot>
-          {s.launched ? "На проверке" : "Не запущена"}
-        </Badge>
-      </div>
-
-      <div className="mt-6 flex items-baseline justify-between">
-        <span className="text-[13px] text-muted">Бюджет</span>
-        <span className="text-[15px] font-semibold tnum">{tenge(s.budget)}</span>
-      </div>
-      <div className="mt-3 flex h-2 overflow-hidden rounded-full">
-        {CHANNELS.map((c) => (
-          <motion.div key={c.id} animate={{ width: `${s.allocation[c.id] * 100}%` }} style={{ background: c.color }} />
-        ))}
-      </div>
-      <div className="mt-3 space-y-2">
-        {CHANNELS.map((c) => (
-          <div key={c.id} className="flex items-center gap-2 text-[13px]">
-            <ChannelMark id={c.id} size={20} />
-            <span className="flex-1 text-ink-2">{c.short}</span>
-            <span className="font-medium tnum">{tenge(Math.round((s.budget * s.allocation[c.id]) / 1000) * 1000)}</span>
+    <aside className="hidden w-[280px] shrink-0 overflow-y-auto border-l border-line bg-canvas xl:block">
+      <div className="flex h-12 items-center border-b border-line px-5 text-[13px] font-semibold">Контекст</div>
+      <dl className="divide-y divide-line px-5 text-[13px]">
+        <div className="flex items-center justify-between py-3">
+          <dt className="text-muted">Реклама</dt>
+          <dd>
+            <Badge tone={s.launched ? "warn" : "neutral"}>{s.launched ? "На проверке" : "Не запущена"}</Badge>
+          </dd>
+        </div>
+        <div className="py-3">
+          <div className="flex justify-between">
+            <dt className="text-muted">Бюджет в месяц</dt>
+            <dd className="font-medium tnum">{tenge(s.budget)}</dd>
           </div>
-        ))}
-      </div>
-
-
+          <div className="mt-3">
+            <AllocationBar alloc={s.allocation} height={6} />
+          </div>
+          <ul className="mt-3 space-y-1.5">
+            {CHANNELS.map((c) => (
+              <li key={c.id} className="flex items-center gap-2">
+                <ChannelMark id={c.id} size={14} />
+                <span className="flex-1 text-ink-2">{c.short}</span>
+                <span className="tnum">{tenge(Math.round((s.budget * s.allocation[c.id]) / 1000) * 1000)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="flex justify-between py-3">
+          <dt className="text-muted">Креативов</dt>
+          <dd className="tnum">{s.creatives.length}</dd>
+        </div>
+        {s.strategy && (
+          <div className="py-3">
+            <dt className="text-muted">Оффер</dt>
+            <dd className="mt-0.5">{s.strategy.offer}</dd>
+          </div>
+        )}
+      </dl>
       {!s.launched && (
-        <Link href="/dashboard" className={cn("mt-6 flex h-10 items-center justify-center rounded-xl bg-ink text-[13.5px] font-medium text-white hover:bg-ink/90")}>
-          Перейти к запуску
-        </Link>
+        <div className="px-5 pt-2">
+          <Link href="/dashboard" className={cn("flex h-8 items-center justify-center rounded-md border border-line bg-white text-[13px] font-medium hover:bg-line-2")}>
+            Перейти к запуску
+          </Link>
+        </div>
       )}
     </aside>
   );
 }
-
