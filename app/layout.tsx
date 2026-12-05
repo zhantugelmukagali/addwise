@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import "@fontsource-variable/onest/wght.css";
+import "@fontsource-variable/montserrat/wght.css";
 import { StoreProvider } from "@/lib/store";
 import "./globals.css";
 

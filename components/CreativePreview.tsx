@@ -37,7 +37,7 @@ function Editor({ c, onSave, onDelete }: { c: Creative; onSave: (c: Creative) =>
         <div className="flex items-center gap-2 pr-8">
           <ChannelMark id={c.channel} size={24} />
           <span className="text-[13px] font-medium">{CH[c.channel].name}</span>
-          <Badge tone={STATUS_META[c.status].tone} className="ml-auto">
+          <Badge tone={STATUS_META[c.status].tone} dot className="ml-auto">
             {STATUS_META[c.status].label}
           </Badge>
         </div>
@@ -68,7 +68,7 @@ function Field({ label, value, rows, disabled, onChange }: { label: string; valu
         rows={rows}
         disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full resize-none rounded-md border border-line px-3 py-2 text-[13.5px] leading-snug outline-none focus:border-[#b9c3d0] disabled:border-transparent disabled:bg-canvas disabled:text-ink-2"
+        className="w-full resize-none rounded-lg border border-line px-3 py-2 text-[13.5px] leading-snug outline-none focus:border-brand/50 focus:ring-4 focus:ring-brand/10 disabled:border-transparent disabled:bg-canvas disabled:text-ink-2"
       />
     </label>
   );
@@ -84,7 +84,7 @@ export function Placement({ c }: { c: Creative }) {
   const handle = name.toLowerCase().replace(/\s+/g, "");
   if (c.channel === "meta")
     return (
-      <div className="w-[330px] overflow-hidden rounded-[22px] border border-line bg-white shadow-[0_12px_32px_-12px_rgba(10,22,72,.25)]">
+      <div className="w-[330px] overflow-hidden rounded-[22px] border border-line bg-white shadow-xl">
         <div className="flex items-center gap-2.5 px-3 py-2.5">
           <Avatar name={name} />
           <div className="flex-1 leading-tight">
@@ -114,7 +114,7 @@ export function Placement({ c }: { c: Creative }) {
 
   if (c.channel === "google")
     return (
-      <div className="w-[500px] rounded-2xl border border-line bg-white p-5 shadow-[0_12px_32px_-12px_rgba(10,22,72,.25)]">
+      <div className="w-[500px] rounded-2xl border border-line bg-white p-5 shadow-xl">
         <div className="mb-4 rounded-full border border-line px-4 py-2 text-[13px] text-ink-2">курсы программирования для детей астана</div>
         <div className="text-[12px] font-semibold">Спонсорская реклама</div>
         <div className="mt-2 flex items-center gap-2">
@@ -135,7 +135,7 @@ export function Placement({ c }: { c: Creative }) {
     );
 
   return (
-    <div className="relative aspect-[9/16] w-[270px] overflow-hidden rounded-[26px] bg-black shadow-[0_12px_32px_-12px_rgba(10,22,72,.25)]">
+    <div className="relative aspect-[9/16] w-[270px] overflow-hidden rounded-[26px] bg-black shadow-xl">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={c.image} alt="" className="absolute inset-0 h-full w-full object-cover opacity-90" />
       <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-black/75" />

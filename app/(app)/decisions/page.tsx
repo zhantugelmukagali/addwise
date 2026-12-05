@@ -1,7 +1,8 @@
 "use client";
 
+import { ArrowRightLeft } from "lucide-react";
 import { useState } from "react";
-import { ChannelMark, PageHeader, Panel, Toggle } from "@/components/ui";
+import { ChannelMark, Toggle } from "@/components/ui";
 import { CHANNELS, type ChannelId } from "@/lib/data";
 import { cn, tenge } from "@/lib/format";
 import { useStore } from "@/lib/store";
@@ -9,9 +10,9 @@ import { useStore } from "@/lib/store";
 const PLAN = [
   { when: "Каждый день", title: "Слежу за расходом", body: "Чтобы бюджет не закончился раньше конца месяца" },
   { when: "День 3", title: "Чищу креативы", body: "Слабые отключаю, вместо них пишу новые" },
-  { when: "День 7", title: "Перераспределяю бюджет", body: "Деньги переходят туда, где заявка дешевле" },
-  { when: "День 14", title: "Считаю до оплаты", body: "Смотрю, какой канал приводит учеников, а не просто заявки" },
-  { when: "Раз в неделю", title: "Присылаю отчёт", body: "Что сделано, почему и что дальше" },
+  { when: "День 7", title: "Перераспределяю бюджет", body: "Деньги туда, где заявка дешевле" },
+  { when: "День 14", title: "Смотрю до оплаты", body: "Какой канал приводит учеников, а не просто заявки" },
+  { when: "Раз в неделю", title: "Отчёт вам", body: "Что сделал, почему и что дальше" },
 ];
 
 export default function DecisionsPage() {
@@ -22,45 +23,44 @@ export default function DecisionsPage() {
 
   return (
     <>
-      <PageHeader title="Решения" />
-      <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
-        <div className="space-y-5">
-          <Panel title="Журнал" bodyClass="py-10 text-center">
-            <div className="text-[14px] font-medium">Решений пока нет</div>
-            <div className="mx-auto mt-1 max-w-[380px] text-[13px] text-muted">
-              {s.launched ? "Первые появятся через несколько дней, когда накопятся данные." : "Они появятся после запуска рекламы."} Любое решение можно будет отменить.
+      <h1 className="mb-6 text-[26px] font-semibold tracking-tight">Решения AI</h1>
+      <div className="grid gap-5 lg:grid-cols-[1fr_360px]">
+        <div className="card p-6">
+          <div className="text-[15px] font-semibold">Как AI будет вести рекламу</div>
+          <div className="mt-5 space-y-1">
+            {PLAN.map((x) => (
+              <div key={x.when} className="flex gap-4 rounded-xl px-1 py-3">
+                <div className="w-[92px] shrink-0 text-[12.5px] font-medium text-brand">{x.when}</div>
+                <div>
+                  <div className="text-[14px] font-semibold">{x.title}</div>
+                  <div className="mt-0.5 text-[13px] leading-snug text-muted">{x.body}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="mt-4 flex items-center gap-3 rounded-xl border border-dashed border-line p-4">
+            <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand">
+              <ArrowRightLeft className="size-4" />
             </div>
-          </Panel>
-
-          <Panel title="Распорядок AI" bodyClass="p-0">
-            <ul>
-              {PLAN.map((x) => (
-                <li key={x.when} className="grid grid-cols-[110px_1fr] gap-4 border-b border-line-2 px-4 py-3 last:border-0">
-                  <span className="text-[13px] text-muted">{x.when}</span>
-                  <div>
-                    <div className="text-[13.5px] font-medium">{x.title}</div>
-                    <div className="text-[13px] text-muted">{x.body}</div>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </Panel>
+            <div className="text-[13px] text-muted">
+              {s.launched ? "Первые решения появятся здесь через несколько дней." : "Решения появятся здесь после запуска рекламы."} Каждое можно будет откатить.
+            </div>
+          </div>
         </div>
 
-        <Panel title="Правила" className="h-fit">
-          <div className="space-y-4 text-[13px]">
-            <label className="flex items-center justify-between gap-3">
-              <span>AI меняет бюджет сам</span>
+        <div className="card p-5">
+          <div className="text-[15px] font-semibold">Правила</div>
+          <div className="mt-5 space-y-4 text-[13.5px]">
+            <Line label="AI меняет бюджет сам">
               <Toggle on={auto} onChange={setAuto} />
-            </label>
-            <div className={cn(!auto && "opacity-40")}>
+            </Line>
+            <div>
               <div className="flex justify-between">
-                <span>Без согласования до</span>
-                <span className="font-medium tnum">{tenge(s.approvalLimit)}</span>
+                <span className="text-ink-2">Без одобрения до</span>
+                <span className="font-semibold tnum">{tenge(s.approvalLimit)}</span>
               </div>
               <input
                 type="range"
-                aria-label="Лимит без согласования"
                 className="range mt-2.5 w-full"
                 min={5000}
                 max={100000}
@@ -69,34 +69,38 @@ export default function DecisionsPage() {
                 disabled={!auto}
                 onChange={(e) => s.set({ approvalLimit: Number(e.target.value) })}
               />
-              <p className="mt-1.5 text-[12px] text-muted">Изменения дороже этой суммы ждут вашего согласия</p>
             </div>
-            <label className="flex items-center justify-between gap-3 border-t border-line-2 pt-4">
-              <span>Сообщать о каждом решении</span>
-              <Toggle on={notify} onChange={setNotify} />
-            </label>
+            <Line label="Сообщать о каждом решении">
+              <Toggle size="sm" on={notify} onChange={setNotify} />
+            </Line>
           </div>
-          <div className="mt-4 border-t border-line-2 pt-4">
-            <div className="text-[13px]">Не уменьшать бюджет</div>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {CHANNELS.map((c) => {
-                const on = protectedCh.includes(c.id);
-                return (
-                  <button
-                    key={c.id}
-                    aria-pressed={on}
-                    onClick={() => setProtectedCh((p) => (on ? p.filter((x) => x !== c.id) : [...p, c.id]))}
-                    className={cn("flex h-7 items-center gap-1.5 rounded-md border px-2 text-[12.5px] cursor-pointer", on ? "border-ink text-ink" : "border-line text-muted hover:text-ink")}
-                  >
-                    <ChannelMark id={c.id} size={14} />
-                    {c.short}
-                  </button>
-                );
-              })}
-            </div>
+          <div className="mt-6 text-[13.5px] text-ink-2">Не уменьшать бюджет</div>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {CHANNELS.map((c) => {
+              const on = protectedCh.includes(c.id);
+              return (
+                <button
+                  key={c.id}
+                  onClick={() => setProtectedCh((p) => (on ? p.filter((x) => x !== c.id) : [...p, c.id]))}
+                  className={cn("flex items-center gap-1.5 rounded-full border py-1 pl-1 pr-2.5 text-[12.5px] cursor-pointer", on ? "border-brand bg-brand-50 text-brand" : "border-line text-ink-2")}
+                >
+                  <ChannelMark id={c.id} size={18} />
+                  {c.short}
+                </button>
+              );
+            })}
           </div>
-        </Panel>
+        </div>
       </div>
     </>
+  );
+}
+
+function Line({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <span className="text-ink-2">{label}</span>
+      {children}
+    </div>
   );
 }
