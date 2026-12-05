@@ -308,3 +308,38 @@ export interface LedgerEntry {
   amount: number; // + пополнение, − списание
   title: string;
 }
+
+// ---------- Таргет ----------
+
+export type TargetPlatform = "meta" | "tiktok";
+
+export interface AdSet {
+  name: string;
+  share: number; // доля бюджета кампании, 0–1
+  age: string;
+  gender: string;
+  geo: string;
+  interests: string[];
+  languages: string[];
+  placements: string[];
+  optimization: string;
+  creatives: string; // какие креативы крутим
+}
+
+export interface Campaign {
+  platform: TargetPlatform;
+  name: string;
+  objective: string;
+  adsets: AdSet[];
+}
+
+export interface TargetPlan {
+  campaigns: Campaign[];
+  leadForm: { title: string; intro: string; fields: string[]; questions: { q: string; options: string[] }[]; thanks: string };
+  leadFlow: string[];
+  exclusions: string[];
+  checklist: { title: string; note: string }[];
+  updatedAt: number;
+}
+
+export const TARGET_COST = 10;

@@ -1,6 +1,6 @@
 // Сценарный режим: работает, когда ключ AI_API_KEY не задан.
 import type { ChatEvent } from "./ai";
-import { CH, FORMATS, OCCASIONS, type AudiencePack, type CalendarPost, type ChannelId, type CompetitorReport, type CreativeFormat, type Profile, type Strategy } from "./data";
+import { CH, FORMATS, OCCASIONS, type AudiencePack, type CalendarPost, type TargetPlan, type ChannelId, type CompetitorReport, type CreativeFormat, type Profile, type Strategy } from "./data";
 import type { ChatContext, RawCreative } from "./prompts";
 
 export function fallbackStrategy(p: Profile): Strategy {
@@ -361,4 +361,56 @@ export function fallbackCalendar(p: Profile, from: string, to: string): Omit<Cal
     d.setDate(d.getDate() + 1);
   }
   return out;
+}
+
+export function fallbackTarget(p: Profile): Omit<TargetPlan, "updatedAt"> {
+  const geo = `${p.city}, радиус 5 км от школы`;
+  return {
+    campaigns: [
+      {
+        platform: "meta",
+        name: "Лиды · пробное занятие",
+        objective: "Генерация лидов, мгновенная форма",
+        adsets: [
+          { name: "Родители · интересы", share: 0.5, age: "30–48", gender: "все", geo, interests: ["Образование детей", "Программирование", "Родительство", "Компьютерные игры"], languages: ["русский", "казахский"], placements: ["лента", "сторис", "Reels"], optimization: "Лиды", creatives: "Пост «Своя игра за 8 занятий», сторис с оффером" },
+          { name: "Родители · широкая", share: 0.3, age: "30–50", gender: "все", geo, interests: ["Без интересов: AI ищет сам"], languages: ["русский", "казахский"], placements: ["Advantage+ плейсменты"], optimization: "Лиды", creatives: "Лучший креатив из первой группы" },
+          { name: "Ретаргет · вовлечённые", share: 0.2, age: "25–55", gender: "все", geo: p.city, interests: ["Открыли форму, но не отправили", "Взаимодействовали с профилем 30 дней"], languages: ["русский", "казахский"], placements: ["лента", "сторис"], optimization: "Лиды", creatives: "Отзыв родителя, напоминание про бесплатное пробное" },
+        ],
+      },
+      {
+        platform: "tiktok",
+        name: "Подростки · интерес",
+        objective: "Лидогенерация, мгновенная форма",
+        adsets: [
+          { name: "Подростки · игры и IT", share: 0.6, age: "13–17", gender: "все", geo: p.city, interests: ["Игры", "Технологии", "Minecraft", "Roblox"], languages: ["русский", "казахский"], placements: ["Лента TikTok"], optimization: "Лиды", creatives: "POV-видео с учеником" },
+          { name: "Родители · TikTok", share: 0.4, age: "30–45", gender: "все", geo: p.city, interests: ["Семья", "Образование"], languages: ["русский", "казахский"], placements: ["Лента TikTok"], optimization: "Лиды", creatives: "Ролик «один день на занятии»" },
+        ],
+      },
+    ],
+    leadForm: {
+      title: "Запись на бесплатное пробное занятие",
+      intro: "Оставьте номер — администратор напишет в WhatsApp и подберёт удобное время.",
+      fields: ["Имя родителя", "Телефон", "Город"],
+      questions: [
+        { q: "Сколько лет ребёнку?", options: ["10–11", "12–13", "14–15", "16–17"] },
+        { q: "Что интересно?", options: ["Игры", "Сайты", "Роботы", "Пока не знаем"] },
+      ],
+      thanks: "Спасибо! Напишем в WhatsApp в течение 15 минут в рабочее время.",
+    },
+    leadFlow: [
+      "Заявка из формы сразу приходит в Addwise",
+      "Администратору уходит уведомление в WhatsApp",
+      "Родителю пишем в течение 15 минут и записываем на пробное",
+      "За день до занятия — напоминание, после — предложение абонемента",
+    ],
+    exclusions: ["Текущие ученики и их родители", "Сотрудники школы", "Люди за пределами радиуса"],
+    checklist: [
+      { title: "Бизнес-портфолио Meta", note: "Нужно для доступа к рекламному аккаунту и лид-формам" },
+      { title: "Рекламный аккаунт в тенге", note: "Платёж картой, валюта KZT, часовой пояс Астаны" },
+      { title: "Политика конфиденциальности", note: "Ссылка обязательна для лид-формы" },
+      { title: "Пиксель и Conversions API", note: "Чтобы AI видел, кто дошёл до пробного и оплаты" },
+      { title: "Доступ к TikTok Ads для Казахстана", note: "Проверьте, доступно ли гео в вашем кабинете или нужен партнёрский аккаунт" },
+      { title: "WhatsApp для заявок", note: "Номер администратора для мгновенных уведомлений" },
+    ],
+  };
 }

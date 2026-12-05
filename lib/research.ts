@@ -1,5 +1,5 @@
 // Промпты и проверка ответов для аудитории и конкурентов. Только для сервера.
-import { CHANNEL_IDS, FORMATS, OCCASIONS, type AudiencePack, type CalendarPost, type ChannelId, type Competitor, type CompetitorReport, type CreativeFormat, type Profile, type Strategy } from "./data";
+import { CHANNEL_IDS, FORMATS, OCCASIONS, type AudiencePack, type CalendarPost, type ChannelId, type Competitor, type CompetitorReport, type CreativeFormat, type Profile, type Strategy, type AdSet, type Campaign, type TargetPlan } from "./data";
 
 const STYLE = "Пиши по-русски, коротко и по-человечески, без канцелярита и эмодзи.";
 
@@ -197,4 +197,102 @@ export function cleanCalendar(raw: unknown, from: string, to: string): Omit<Cale
     })
     .map((x) => ({ ...x, channel: x.channel as ChannelId }))
     .slice(0, 40);
+}
+
+// ---------- Таргет ----------
+
+export function targetPrompt(p: Profile, s: Strategy | null, budgets: { meta: number; tiktok: number }) {
+  return [
+    {
+      role: "system" as const,
+      content: `Ты таргетолог в сервисе Addwise. Собери структуру таргетированной рекламы для привлечения лидов в Казахстане. ${STYLE}
+Платформы: meta (Instagram и Facebook через Ads Manager) и tiktok (TikTok Ads Manager). Цель — заявки через лид-форму.
+Учитывай Казахстан: гео — город клиента с радиусом вокруг точки, языки русский и казахский, заявки удобнее получать в WhatsApp.
+Не выдумывай охваты, цены и прогнозы.
+Ответь строго JSON-объектом:
+{
+  "campaigns": [{
+    "platform": "meta|tiktok",
+    "name": "название кампании, до 40",
+    "objective": "цель и тип оптимизации, до 60",
+    "adsets": [{
+      "name": "название группы, до 40",
+      "share": 0.5,                        // доля бюджета кампании, сумма по группам = 1
+      "age": "например 30–48",
+      "gender": "все / женщины / мужчины",
+      "geo": "город и радиус, до 50",
+      "interests": ["интерес"],            // 3–5
+      "languages": ["русский", "казахский"],
+      "placements": ["лента", "сторис", "Reels"],
+      "optimization": "событие оптимизации, до 40",
+      "creatives": "какие креативы крутить в этой группе, до 70"
+    }]                                       // 2–3 группы на кампанию
+  }],                                        // одна кампания meta, одна tiktok
+  "leadForm": {"title": "заголовок формы, до 50", "intro": "текст над формой, до 120", "fields": ["Имя", "Телефон"], "questions": [{"q": "вопрос, до 50", "options": ["вариант"]}], "thanks": "текст после отправки, до 120"},  // 2 вопроса
+  "leadFlow": ["что происходит с заявкой по шагам, до 80"],  // 4 шага
+  "exclusions": ["кого исключаем из показа, до 70"],          // 3
+  "checklist": [{"title": "что настроить перед запуском, до 50", "note": "зачем, до 90"}]  // 6 пунктов
+}`,
+    },
+    {
+      role: "user" as const,
+      content: `${describe(p)}${s ? `\nПозиционирование: ${s.positioning}\nОффер: ${s.offer}` : ""}\nБюджет в месяц: Instagram ${budgets.meta} ₸, TikTok ${budgets.tiktok} ₸.`,
+    },
+  ];
+}
+
+const strList = (v: unknown, n: number, max: number) => strs(v, n, max);
+
+export function cleanTarget(raw: unknown, fb: Omit<TargetPlan, "updatedAt">): Omit<TargetPlan, "updatedAt"> {
+  const o = (raw ?? {}) as Record<string, unknown>;
+  const campaigns: Campaign[] = (Array.isArray(o.campaigns) ? o.campaigns : [])
+    .map((x) => x as Record<string, unknown>)
+    .filter((x) => x.platform === "meta" || x.platform === "tiktok")
+    .map((x) => {
+      const adsets: AdSet[] = (Array.isArray(x.adsets) ? x.adsets : [])
+        .map((a) => a as Record<string, unknown>)
+        .map((a) => ({
+          name: str(a.name, 50),
+          share: Math.max(0, Number(a.share) || 0),
+          age: str(a.age, 20, "18–55"),
+          gender: str(a.gender, 20, "все"),
+          geo: str(a.geo, 60),
+          interests: strList(a.interests, 6, 40),
+          languages: strList(a.languages, 3, 20),
+          placements: strList(a.placements, 5, 20),
+          optimization: str(a.optimization, 50, "Лиды"),
+          creatives: str(a.creatives, 90),
+        }))
+        .filter((a) => a.name)
+        .slice(0, 4);
+      const shares = adsets.map((a) => a.share || 1 / adsets.length);
+      const total = shares.reduce((x, y) => x + y, 0) || 1;
+      adsets.forEach((a, i) => (a.share = shares[i] / total));
+      return { platform: x.platform as Campaign["platform"], name: str(x.name, 50), objective: str(x.objective, 80), adsets };
+    })
+    .filter((c) => c.name && c.adsets.length);
+  const lf = (o.leadForm ?? {}) as Record<string, unknown>;
+  const questions = (Array.isArray(lf.questions) ? lf.questions : [])
+    .map((q) => q as Record<string, unknown>)
+    .map((q) => ({ q: str(q.q, 70), options: strList(q.options, 5, 40) }))
+    .filter((q) => q.q)
+    .slice(0, 3);
+  const checklist = (Array.isArray(o.checklist) ? o.checklist : [])
+    .map((c) => c as Record<string, unknown>)
+    .map((c) => ({ title: str(c.title, 70), note: str(c.note, 120) }))
+    .filter((c) => c.title)
+    .slice(0, 8);
+  return {
+    campaigns: campaigns.length ? campaigns : fb.campaigns,
+    leadForm: {
+      title: str(lf.title, 70, fb.leadForm.title),
+      intro: str(lf.intro, 160, fb.leadForm.intro),
+      fields: strList(lf.fields, 5, 30).length ? strList(lf.fields, 5, 30) : fb.leadForm.fields,
+      questions: questions.length ? questions : fb.leadForm.questions,
+      thanks: str(lf.thanks, 160, fb.leadForm.thanks),
+    },
+    leadFlow: strList(o.leadFlow, 5, 110).length ? strList(o.leadFlow, 5, 110) : fb.leadFlow,
+    exclusions: strList(o.exclusions, 4, 90).length ? strList(o.exclusions, 4, 90) : fb.exclusions,
+    checklist: checklist.length ? checklist : fb.checklist,
+  };
 }
