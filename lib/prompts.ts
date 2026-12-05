@@ -4,6 +4,7 @@ import type { ToolDef } from "./ai";
 export interface RawCreative {
   channel: ChannelId;
   format?: CreativeFormat;
+  why?: string;
   headline: string;
   text: string;
   cta: string;
@@ -51,7 +52,7 @@ export function strategyPrompt(p: Profile, budget: number) {
   "insights": [{"title": "наблюдение о рынке, сезоне или конкурентах, до 50 символов", "body": "что из этого следует для рекламы, до 140 символов"}],  // 3 пункта, без выдуманных цифр
   "keywords": ["поисковый запрос для Google"],  // 6 запросов, как реально ищут люди в этом городе
   "tests": ["гипотеза для A/B-теста в первый месяц, до 90 символов"],  // 3 пункта
-  "creatives": [{"channel": "meta|google|tiktok", "headline": "до 70 символов", "text": "до 180 символов", "cta": "до 24 символов"}]  // ровно 6, по два на канал, разные подходы
+  "creatives": [{"channel": "meta|google|tiktok", "headline": "до 70 символов", "text": "до 180 символов", "cta": "до 24 символов", "why": "почему сработает, до 120"}]  // ровно 6, по два на канал: два разных подхода для A/B-теста
 }`,
     },
     { role: "user" as const, content: `${describe(p)}\nБюджет: ${budget} ₸ в месяц.\nСегодня ${new Date().toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" })}: учитывай сезон.` },
@@ -75,7 +76,7 @@ export function creativesPrompt(p: Profile, s: Strategy | null, theme: string, t
       content: `Ты пишешь рекламные креативы для сервиса Addwise. ${STYLE}
 Учитывай правила площадок: без обещаний гарантированного результата, без кликбейта, без капслока. Для Google заголовок короче, текст конкретнее; для TikTok обращайся к подросткам живым языком; для Instagram пиши родителям.
 Для сторис и видео текст короткий: то, что видно на экране за 3 секунды.
-Ответь строго JSON-объектом: {"creatives": [{"channel": "meta|google|tiktok", "headline": "до 70 символов", "text": "до 180 символов", "cta": "до 24 символов"}]} — ${target}.`,
+Ответь строго JSON-объектом: {"creatives": [{"channel": "meta|google|tiktok", "headline": "до 70 символов", "text": "до 180 символов", "cta": "до 24 символов", "why": "почему это должно сработать на эту аудиторию, 1 предложение до 120 символов"}]} — ${target}.`,
     },
     {
       role: "user" as const,
@@ -181,7 +182,7 @@ export function cleanCreatives(raw: unknown, fallback: RawCreative[], max = 3): 
     const channel = CHANNEL_IDS.includes(o.channel as ChannelId) ? (o.channel as ChannelId) : null;
     const headline = str(o.headline, 90);
     if (!channel || !headline) continue;
-    out.push({ channel, headline, text: str(o.text, 240), cta: str(o.cta, 30, "Записаться") });
+    out.push({ channel, headline, text: str(o.text, 240), cta: str(o.cta, 30, "Записаться"), why: str(o.why, 160) || undefined });
   }
   return out.length ? out.slice(0, max) : fallback;
 }

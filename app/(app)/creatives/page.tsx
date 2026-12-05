@@ -7,6 +7,7 @@ import { CreativeCard } from "@/components/blocks";
 import { CreativePreview } from "@/components/CreativePreview";
 import { Badge, Button, ChannelMark, Modal } from "@/components/ui";
 import { CreditsBadge } from "@/components/Paywall";
+import { AbBoard } from "@/components/AbBoard";
 import { CH, CHANNELS, FORMATS, type ChannelId, type Creative, type GenJob } from "@/lib/data";
 import { postJSON, toCreatives } from "@/lib/director";
 import { cn, num, plural } from "@/lib/format";
@@ -119,15 +120,7 @@ export default function CreativesPage() {
         ))}
       </div>
 
-      {list.length ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {list.map((c) => (
-            <CreativeCard key={c.id} c={c} onOpen={() => setOpen(c)} />
-          ))}
-        </div>
-      ) : (
-        <div className="card p-10 text-center text-muted">Креативов пока нет</div>
-      )}
+      <AbBoard list={list} onOpen={setOpen} />
 
       <CreativePreview
         c={open}

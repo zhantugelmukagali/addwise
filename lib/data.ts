@@ -147,6 +147,12 @@ export interface Creative {
   text: string;
   cta: string;
   status: CreativeStatus;
+  /** A/B-пара: общий id пары, вариант и что проверяем. */
+  pair?: string;
+  variant?: "A" | "B";
+  hypothesis?: string;
+  /** Почему это должно сработать. */
+  why?: string;
 }
 
 // Картинки креативов. Свои файлы кладите в /public/creatives/ и меняйте пути здесь.
@@ -214,3 +220,36 @@ export interface CompetitorReport {
 
 export const AUDIENCE_COST = 10;
 export const COMPETITORS_COST = 15;
+
+// ---------- Контент-календарь ----------
+
+export interface Occasion {
+  id: string;
+  start: string; // YYYY-MM-DD
+  end?: string;
+  title: string;
+  note: string;
+  kind: "holiday" | "school" | "business";
+}
+
+// Даты каникул — по приказу Минпросвещения РК на 2026–2027 учебный год.
+export const OCCASIONS: Occasion[] = [
+  { id: "independence", start: "2026-12-16", title: "День Независимости", note: "Выходной: семьи дома, больше времени в соцсетях", kind: "holiday" },
+  { id: "last-day", start: "2026-12-25", title: "Последний учебный день", note: "Родители думают, чем занять детей на каникулах", kind: "school" },
+  { id: "winter-break", start: "2026-12-28", end: "2027-01-10", title: "Зимние каникулы", note: "14 дней без школы: спрос на интенсивы и кружки", kind: "school" },
+  { id: "new-year", start: "2026-12-31", end: "2027-01-02", title: "Новый год", note: "Подарок-сертификат на обучение", kind: "holiday" },
+  { id: "christmas", start: "2027-01-07", title: "Рождество", note: "Выходной день", kind: "holiday" },
+  { id: "intake", start: "2027-01-11", title: "Набор в группы", note: "Начало 3 четверти: старт новых групп", kind: "business" },
+];
+
+export interface CalendarPost {
+  id: string;
+  date: string; // YYYY-MM-DD
+  channel: ChannelId;
+  format: CreativeFormat;
+  title: string;
+  idea: string;
+  occasion?: string;
+}
+
+export const CALENDAR_COST = 10;

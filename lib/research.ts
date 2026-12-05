@@ -1,5 +1,5 @@
 // Промпты и проверка ответов для аудитории и конкурентов. Только для сервера.
-import { CHANNEL_IDS, type AudiencePack, type ChannelId, type Competitor, type CompetitorReport, type Profile, type Strategy } from "./data";
+import { CHANNEL_IDS, FORMATS, OCCASIONS, type AudiencePack, type CalendarPost, type ChannelId, type Competitor, type CompetitorReport, type CreativeFormat, type Profile, type Strategy } from "./data";
 
 const STYLE = "Пиши по-русски, коротко и по-человечески, без канцелярита и эмодзи.";
 
@@ -113,4 +113,88 @@ export function cleanCompetitors(raw: unknown): Omit<CompetitorReport, "sources"
       .slice(0, 3),
     risks: strs(o.risks, 3, 140),
   };
+}
+
+// ---------- A/B-пары ----------
+
+export interface PairIn {
+  channel: ChannelId;
+  a: { headline: string; text: string };
+  b: { headline: string; text: string };
+}
+
+export function explainPrompt(p: Profile, pairs: PairIn[]) {
+  return [
+    {
+      role: "system" as const,
+      content: `Ты маркетолог в сервисе Addwise. Для каждой пары рекламных креативов (A и B) сформулируй, что именно проверяет этот A/B-тест, и почему каждый вариант может сработать. ${STYLE}
+Ответь строго JSON-объектом: {"pairs": [{"hypothesis": "что проверяем, до 80 символов, например «Результат против процесса»", "whyA": "почему A может сработать, до 120", "whyB": "почему B может сработать, до 120"}]} — столько же элементов и в том же порядке, что пары во входе.`,
+    },
+    {
+      role: "user" as const,
+      content: `${describe(p)}\n\n${pairs.map((x, i) => `Пара ${i + 1}, канал ${x.channel}\nA: ${x.a.headline}. ${x.a.text}\nB: ${x.b.headline}. ${x.b.text}`).join("\n\n")}`,
+    },
+  ];
+}
+
+export function cleanExplain(raw: unknown, n: number) {
+  const o = (raw ?? {}) as Record<string, unknown>;
+  const list = (Array.isArray(o.pairs) ? o.pairs : []).map((x) => x as Record<string, unknown>);
+  return Array.from({ length: n }, (_, i) => ({
+    hypothesis: str(list[i]?.hypothesis, 100),
+    whyA: str(list[i]?.whyA, 160),
+    whyB: str(list[i]?.whyB, 160),
+  }));
+}
+
+// ---------- Контент-календарь ----------
+
+export function calendarPrompt(p: Profile, s: Strategy | null, from: string, to: string) {
+  const occ = OCCASIONS.filter((o) => (o.end ?? o.start) >= from && o.start <= to)
+    .map((o) => `${o.start}${o.end ? `…${o.end}` : ""}: ${o.title} (${o.note})`)
+    .join("\n");
+  return [
+    {
+      role: "system" as const,
+      content: `Ты контент-маркетолог в сервисе Addwise. Составь контент-план рекламы и публикаций на период. ${STYLE}
+Каналы: meta (Instagram), google (поиск), tiktok. Форматы: post, story, reels, search (только для google).
+Привязывай публикации к поводам из списка, особенно к каникулам и набору групп. 3–4 публикации в неделю, не каждый день. Не ставь две публикации на один день в одном канале.
+Ответь строго JSON-объектом: {"posts": [{"date": "YYYY-MM-DD", "channel": "meta|google|tiktok", "format": "post|story|reels|search", "title": "тема, до 60 символов", "idea": "что показать и что сказать, до 160 символов", "occasion": "id повода или пусто"}]}`,
+    },
+    {
+      role: "user" as const,
+      content: `${describe(p)}${s ? `\nОффер: ${s.offer}` : ""}\nПериод: с ${from} по ${to}.\nПоводы (id: ${OCCASIONS.map((o) => o.id).join(", ")}):\n${occ}`,
+    },
+  ];
+}
+
+export function cleanCalendar(raw: unknown, from: string, to: string): Omit<CalendarPost, "id">[] {
+  const o = (raw ?? {}) as Record<string, unknown>;
+  const ids = OCCASIONS.map((x) => x.id);
+  const seen = new Set<string>();
+  return (Array.isArray(o.posts) ? o.posts : [])
+    .map((x) => x as Record<string, unknown>)
+    .map((x) => {
+      const channel = CHANNEL_IDS.includes(x.channel as ChannelId) ? (x.channel as ChannelId) : null;
+      let format = x.format && String(x.format) in FORMATS ? (x.format as CreativeFormat) : "post";
+      if (channel === "google") format = "search";
+      if (channel !== "google" && format === "search") format = "post";
+      return {
+        date: str(x.date, 10),
+        channel,
+        format,
+        title: str(x.title, 80),
+        idea: str(x.idea, 220),
+        occasion: ids.includes(String(x.occasion)) ? String(x.occasion) : undefined,
+      };
+    })
+    .filter((x) => {
+      if (!x.channel || !x.title || !/^\d{4}-\d{2}-\d{2}$/.test(x.date) || x.date < from || x.date > to) return false;
+      const k = `${x.date}:${x.channel}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    })
+    .map((x) => ({ ...x, channel: x.channel as ChannelId }))
+    .slice(0, 40);
 }

@@ -1,6 +1,6 @@
 // Сценарный режим: работает, когда ключ AI_API_KEY не задан.
 import type { ChatEvent } from "./ai";
-import { CH, FORMATS, type AudiencePack, type ChannelId, type CompetitorReport, type CreativeFormat, type Profile, type Strategy } from "./data";
+import { CH, FORMATS, OCCASIONS, type AudiencePack, type CalendarPost, type ChannelId, type CompetitorReport, type CreativeFormat, type Profile, type Strategy } from "./data";
 import type { ChatContext, RawCreative } from "./prompts";
 
 export function fallbackStrategy(p: Profile): Strategy {
@@ -310,4 +310,46 @@ export function fallbackCompetitors(p: Profile): Omit<CompetitorReport, "updated
     sources: [],
     grounded: false,
   };
+}
+
+export function fallbackExplain(n: number) {
+  const base = [
+    { hypothesis: "Результат против процесса", whyA: "Родитель покупает результат: «своя игра» понятнее, чем «изучаем Python»", whyB: "Подробности программы снимают страх, что ребёнок не справится" },
+    { hypothesis: "Город в заголовке против программы", whyA: "Локальный запрос ловит тех, кто ищет кружок рядом", whyB: "Конкретный язык и возраст отсеивают нецелевые клики" },
+    { hypothesis: "Ученик против истории успеха", whyA: "Подросток узнаёт себя в формате POV", whyB: "Социальное доказательство: игра, в которую играет весь класс" },
+  ];
+  return Array.from({ length: n }, (_, i) => base[i % base.length]);
+}
+
+const ISO = (d: Date) => d.toISOString().slice(0, 10);
+
+export function fallbackCalendar(p: Profile, from: string, to: string): Omit<CalendarPost, "id">[] {
+  const ideas: Omit<CalendarPost, "id" | "date">[] = [
+    { channel: "meta", format: "post", title: "Что ребёнок сделает за 8 занятий", idea: "Карусель: игра ученика по шагам, от идеи до запуска" },
+    { channel: "tiktok", format: "reels", title: "POV: сделал игру за неделю", idea: "Ученик показывает свою игру друзьям" },
+    { channel: "meta", format: "story", title: "Опрос: во что играет ваш ребёнок?", idea: "Стикер-опрос, затем ответ с предложением пробного" },
+    { channel: "google", format: "search", title: "Курсы программирования на каникулах", idea: `Поисковая кампания на запросы про кружки в городе ${p.city}` },
+  ];
+  const out: Omit<CalendarPost, "id">[] = [];
+  const d = new Date(from + "T00:00:00");
+  let k = 0;
+  while (ISO(d) <= to) {
+    const wd = d.getDay();
+    if ([1, 3, 5, 6].includes(wd)) {
+      const date = ISO(d);
+      const occ = OCCASIONS.find((o) => date >= o.start && date <= (o.end ?? o.start));
+      const base = ideas[k++ % ideas.length];
+      out.push(
+        occ?.id === "winter-break"
+          ? { ...base, date, occasion: occ.id, title: "Интенсив на каникулах", idea: "10 занятий за каникулы: своя игра к концу интенсива" }
+          : occ?.id === "new-year"
+            ? { ...base, channel: "meta", format: "post", date, occasion: occ.id, title: "Сертификат на обучение в подарок", idea: "Подарок, который не надоест через неделю" }
+            : occ?.id === "intake"
+              ? { ...base, channel: "meta", format: "post", date, occasion: occ.id, title: "Набор в январские группы", idea: "Старт после каникул, осталось N мест" }
+              : { ...base, date, occasion: occ?.id },
+      );
+    }
+    d.setDate(d.getDate() + 1);
+  }
+  return out;
 }
