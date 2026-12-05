@@ -1,6 +1,6 @@
 "use client";
 
-import { nextImage, type ChannelId, type Creative, type CreativeFormat, type Profile, type Strategy } from "./data";
+import { nextImage, type AudiencePack, type ChannelId, type CompetitorReport, type Creative, type CreativeFormat, type Profile, type Strategy } from "./data";
 import type { ChatContext, RawCreative } from "./prompts";
 
 export type Block =
@@ -34,7 +34,14 @@ export function buildContext(s: {
   launched: boolean;
   creatives: Creative[];
   credits: number;
+  audience?: AudiencePack | null;
+  competitors?: CompetitorReport | null;
 }): ChatContext {
+  const research = [
+    ...(s.audience?.personas ?? []).map((p) => `Портрет: ${p.name}. Возражения: ${p.objections.join("; ")}. Цепляет: ${p.hooks.join("; ")}.`),
+    ...(s.competitors?.competitors ?? []).slice(0, 7).map((c) => `Конкурент: ${c.name} (${c.format}), оффер: ${c.offer}, цена: ${c.price}.`),
+    ...(s.competitors?.advantages ?? []).map((a) => `Наше преимущество: ${a.title}.`),
+  ].join("\n");
   return {
     profile: s.profile,
     budget: s.budget,
@@ -43,6 +50,7 @@ export function buildContext(s: {
     launched: s.launched,
     creatives: s.creatives.length,
     credits: s.credits,
+    research: research || undefined,
     today: new Date().toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" }),
   };
 }

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowRightLeft, CircleCheck, Image as ImageIcon, Info, LayoutDashboard, RotateCcw, Sparkles, Target, Wallet, X } from "lucide-react";
+import { ArrowRightLeft, CircleCheck, Image as ImageIcon, Info, LayoutDashboard, RotateCcw, Sparkles, Swords, Target, Wallet, X } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/format";
@@ -14,6 +14,7 @@ const NAV = [
   { href: "/director", label: "AI-директор", icon: Sparkles },
   { href: "/dashboard", label: "Обзор", icon: LayoutDashboard },
   { href: "/plan", label: "Стратегия", icon: Target },
+  { href: "/competitors", label: "Конкуренты", icon: Swords },
   { href: "/creatives", label: "Креативы", icon: ImageIcon },
   { href: "/budget", label: "Бюджет", icon: Wallet },
   { href: "/decisions", label: "Решения AI", icon: ArrowRightLeft },

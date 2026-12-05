@@ -136,3 +136,36 @@ export function ndjson(gen: AsyncGenerator<ChatEvent>) {
   });
   return new Response(stream, { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-cache" } });
 }
+
+/** Можно ли искать в интернете: встроенный поиск Google есть только у Gemini. */
+export const searchEnabled = () => aiEnabled() && (base().includes("generativelanguage.googleapis.com") || process.env.AI_SEARCH === "gemini");
+
+/**
+ * Запрос к Gemini с поиском Google. Возвращает JSON из ответа и список источников.
+ * Используется нативный API Gemini: в OpenAI-совместимом режиме поиска нет.
+ */
+export async function searchJSON<T>(system: string, user: string): Promise<{ data: T; sources: { title: string; url: string }[] }> {
+  const root = base().replace(/\/openai$/, "");
+  const res = await fetch(`${root}/models/${model()}:generateContent`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.AI_API_KEY ?? "" },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      contents: [{ role: "user", parts: [{ text: user }] }],
+      tools: [{ google_search: {} }],
+      generationConfig: { temperature: 0.3 },
+    }),
+  });
+  if (!res.ok) throw new Error(`Gemini ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  const json = (await res.json()) as {
+    candidates?: { content?: { parts?: { text?: string }[] }; groundingMetadata?: { groundingChunks?: { web?: { uri?: string; title?: string } }[] } }[];
+  };
+  const c = json.candidates?.[0];
+  const text = (c?.content?.parts ?? []).map((p) => p.text ?? "").join("");
+  const seen = new Set<string>();
+  const sources = (c?.groundingMetadata?.groundingChunks ?? [])
+    .map((g) => ({ title: g.web?.title ?? "", url: g.web?.uri ?? "" }))
+    .filter((x) => x.url && !seen.has(x.title || x.url) && seen.add(x.title || x.url))
+    .slice(0, 12);
+  return { data: parseJSON<T>(text), sources };
+}

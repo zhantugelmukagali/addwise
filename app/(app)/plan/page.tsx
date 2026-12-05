@@ -3,6 +3,7 @@
 import { motion } from "motion/react";
 import { FlaskConical, RefreshCw } from "lucide-react";
 import { useState } from "react";
+import { AudienceSection } from "@/components/Audience";
 import { Button, ChannelMark } from "@/components/ui";
 import { CHANNELS, STRATEGY_COST, type Strategy } from "@/lib/data";
 import { postJSON } from "@/lib/director";
@@ -50,6 +51,9 @@ export default function PlanPage() {
             </div>
           </div>
 
+          <AudienceSection />
+
+          <h2 className="pt-3 text-[19px] font-semibold tracking-tight">Каналы</h2>
           <div className="grid gap-4 md:grid-cols-3">
             {CHANNELS.map((c) => {
               const p = st.channels[c.id];

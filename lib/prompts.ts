@@ -17,6 +17,7 @@ export interface ChatContext {
   launched: boolean;
   creatives: number;
   credits: number;
+  research?: string;
   today: string;
 }
 
@@ -93,6 +94,7 @@ ${describe(c.profile)}
 Месячный бюджет: ${c.budget} ₸. Распределение: ${alloc}.
 ${c.strategy ? `Позиционирование: ${c.strategy.positioning}. Оффер: ${c.strategy.offer}.` : "Стратегия ещё не составлена."}
 Креативов подготовлено: ${c.creatives}.
+${c.research ? `Что известно об аудитории и конкурентах:\n${c.research}` : ""}
 Статус рекламы: ${c.launched ? "запущена только что, кампании на проверке у площадок, статистики пока нет" : "ещё не запущена, аккаунт новый, статистики нет"}.
 
 Кредиты на балансе: ${c.credits}. Чат с тобой бесплатный. Генерация креативов с изображениями и видео платная: ${(Object.keys(FORMATS) as CreativeFormat[]).map((f) => `${FORMATS[f].label.toLowerCase()} ${FORMATS[f].cost} кр.`).join(", ")}.

@@ -162,3 +162,55 @@ let imgCursor = 0;
 export function nextImage() {
   return CREATIVE_IMAGES[imgCursor++ % CREATIVE_IMAGES.length];
 }
+
+// ---------- Аудитория ----------
+
+export interface Persona {
+  name: string;
+  who: string;
+  pains: string[];
+  objections: string[];
+  hooks: string[];
+  channels: ChannelId[];
+}
+
+export interface FunnelStage {
+  stage: string;
+  goal: string;
+  channels: ChannelId[];
+  message: string;
+  ai: string;
+}
+
+export interface AudiencePack {
+  personas: Persona[];
+  matrix: { segment: string; meta: string; google: string; tiktok: string }[];
+  funnel: FunnelStage[];
+}
+
+// ---------- Конкуренты ----------
+
+export interface Competitor {
+  name: string;
+  url?: string;
+  format: string;
+  offer: string;
+  price: string;
+  ages: string;
+  channels: string[];
+  strengths: string[];
+  weaknesses: string[];
+}
+
+export interface CompetitorReport {
+  summary: string;
+  competitors: Competitor[];
+  advantages: { title: string; body: string }[];
+  risks: string[];
+  sources: { title: string; url: string }[];
+  grounded: boolean;
+  updatedAt: number;
+}
+
+export const AUDIENCE_COST = 10;
+export const COMPETITORS_COST = 15;
