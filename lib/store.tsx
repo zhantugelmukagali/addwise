@@ -21,6 +21,9 @@ interface State {
   creatives: Creative[];
   launched: boolean;
   approvalLimit: number;
+  autopilot: boolean;
+  notify: boolean;
+  protectedChannels: ChannelId[];
   chat: ChatMessage[];
   credits: number;
   jobs: GenJob[];
@@ -43,6 +46,9 @@ const DEFAULT_STATE: State = {
   creatives: [],
   launched: false,
   approvalLimit: 20_000,
+  autopilot: true,
+  notify: true,
+  protectedChannels: [],
   chat: [],
   credits: 0,
   jobs: [],
