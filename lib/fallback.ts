@@ -158,6 +158,15 @@ function parseJob(t: string) {
 
 function reply(input: string, c: ChatContext): { text: string; tool?: { name: string; args: unknown } } {
   const t = input.toLowerCase();
+  if (/^(привет|здравствуй|салем|сәлем|добрый|hi|hello)/.test(t.trim()) && t.length < 40) {
+    return { text: `Привет! Стратегия для ${c.profile.name} готова, реклама ${c.launched ? "на проверке у площадок" : "ещё не запущена"}. С чего начнём: креативы, контент-план или бюджет?` };
+  }
+  if (has(t, "как дела", "как ты", "как жизнь")) {
+    return { text: `Всё хорошо, работаю над рекламой ${c.profile.name}. Могу показать, как будут выглядеть объявления, или сделать контент-план на каникулы. Что важнее сейчас?` };
+  }
+  if (has(t, "спасибо", "рахмет", "благодарю")) {
+    return { text: "Пожалуйста! Если что-то понадобится, пишите." };
+  }
   const b = parseBudget(input);
   if (b && has(t, "бюджет", "увелич", "уменьш", "₸", "тенге", "тыс", "млн", "будет", "медиаплан")) {
     return {
