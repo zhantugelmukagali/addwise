@@ -1,88 +1,59 @@
-import { CHANNELS, COURSE_PRICE, DEFAULT_ALLOCATION, MONTHLY_BUDGET, type ChannelId } from "./data";
+import { CHANNELS, type ChannelId } from "./data";
+import { num } from "./format";
 
-// Модель отдачи канала: заявки = k · расход^e (убывающая отдача).
-// k калибруется по фактическим данным за 30 дней.
-// Эластичность своя у каждого канала: поисковый спрос в Google ограничен,
-// охватные каналы масштабируются легче.
-const ELASTICITY: Record<ChannelId, number> = {
-  meta: 0.8,
-  google: 0.6,
-  tiktok: 0.86,
-  youtube: 0.78,
-  mail: 0.7,
-};
-
-const K: Record<ChannelId, number> = Object.fromEntries(
-  CHANNELS.map((c) => [c.id, c.leads / Math.pow(MONTHLY_BUDGET * DEFAULT_ALLOCATION[c.id], ELASTICITY[c.id])]),
+// Заявки канала = k · расход^e (убывающая отдача). k калибруется по оценкам ниши.
+const K = Object.fromEntries(
+  CHANNELS.map((c) => [c.id, c.benchSpend / c.benchCpl / Math.pow(c.benchSpend, c.elasticity)]),
 ) as Record<ChannelId, number>;
+const BY = Object.fromEntries(CHANNELS.map((c) => [c.id, c])) as Record<ChannelId, (typeof CHANNELS)[number]>;
 
-const TRIAL_RATE: Record<ChannelId, number> = Object.fromEntries(
-  CHANNELS.map((c) => [c.id, c.trials / c.leads]),
-) as Record<ChannelId, number>;
+export const MIN_SHARE: Record<ChannelId, number> = { meta: 0.25, google: 0.15, tiktok: 0.1 };
+export const MAX_SHARE = 0.6;
+export const SPREAD = 0.3; // точность прогноза до запуска: ±30%
 
-const SALE_RATE: Record<ChannelId, number> = Object.fromEntries(
-  CHANNELS.map((c) => [c.id, c.sales / c.leads]),
-) as Record<ChannelId, number>;
-
-export const MIN_SHARE: Record<ChannelId, number> = {
-  meta: 0.15,
-  google: 0.1,
-  tiktok: 0.08,
-  youtube: 0.04,
-  mail: 0.05,
-};
-export const MAX_SHARE = 0.48;
-
-export function channelForecast(id: ChannelId, spend: number) {
-  const leads = spend > 0 ? K[id] * Math.pow(spend, ELASTICITY[id]) : 0;
-  const trials = leads * TRIAL_RATE[id];
-  const sales = leads * SALE_RATE[id];
-  return { leads, trials, sales, cpl: leads ? spend / leads : 0, revenue: sales * COURSE_PRICE };
+export function channelForecast(id: ChannelId, spend: number, price: number) {
+  const c = BY[id];
+  const leads = spend > 0 ? K[id] * Math.pow(spend, c.elasticity) : 0;
+  const sales = leads * c.saleRate;
+  return { spend, leads, trials: leads * c.trialRate, sales, cpl: leads ? spend / leads : 0, revenue: sales * price };
 }
 
-export function forecast(budget: number, alloc: Record<ChannelId, number>) {
+export function forecast(budget: number, alloc: Record<ChannelId, number>, price: number) {
+  const per = {} as Record<ChannelId, ReturnType<typeof channelForecast>>;
   let leads = 0, trials = 0, sales = 0;
-  const per = {} as Record<ChannelId, ReturnType<typeof channelForecast> & { spend: number }>;
   for (const c of CHANNELS) {
-    const spend = budget * alloc[c.id];
-    const f = channelForecast(c.id, spend);
-    per[c.id] = { ...f, spend };
+    const f = channelForecast(c.id, budget * (alloc[c.id] ?? 0), price);
+    per[c.id] = f;
     leads += f.leads;
     trials += f.trials;
     sales += f.sales;
   }
-  const revenue = sales * COURSE_PRICE;
+  const revenue = sales * price;
   return { leads, trials, sales, revenue, cpl: leads ? budget / leads : 0, roas: budget ? revenue / budget : 0, per };
 }
 
-// Жадная оптимизация: каждый шаг бюджета отдаём каналу с наибольшим
-// приростом ожидаемой выручки (с учётом доходимости до оплаты).
-export function optimize(
-  budget: number,
-  locked: Partial<Record<ChannelId, number>> = {},
-): Record<ChannelId, number> {
+/** Каждый шаг бюджета отдаём каналу с наибольшим приростом ожидаемой выручки. */
+export function optimize(budget: number, price: number, locked: Partial<Record<ChannelId, number>> = {}) {
   const ids = CHANNELS.map((c) => c.id);
   const spend = {} as Record<ChannelId, number>;
   let left = budget;
   for (const id of ids) {
-    spend[id] = locked[id] !== undefined ? budget * (locked[id] as number) : budget * MIN_SHARE[id];
+    spend[id] = budget * (locked[id] ?? MIN_SHARE[id]);
     left -= spend[id];
   }
   const step = Math.max(1000, budget / 400);
   const value = (id: ChannelId, s: number) => {
-    const f = channelForecast(id, s);
-    // выручка + небольшой вес за охват заявок
+    const f = channelForecast(id, s, price);
     return f.revenue + f.leads * 600;
   };
   while (left > step / 2) {
     let best: ChannelId | null = null;
-    let bestGain = -Infinity;
+    let gainMax = -Infinity;
     for (const id of ids) {
-      if (locked[id] !== undefined) continue;
-      if ((spend[id] + step) / budget > MAX_SHARE) continue;
-      const gain = value(id, spend[id] + step) - value(id, spend[id]);
-      if (gain > bestGain) {
-        bestGain = gain;
+      if (locked[id] !== undefined || (spend[id] + step) / budget > MAX_SHARE) continue;
+      const g = value(id, spend[id] + step) - value(id, spend[id]);
+      if (g > gainMax) {
+        gainMax = g;
         best = id;
       }
     }
@@ -90,14 +61,12 @@ export function optimize(
     spend[best] += step;
     left -= step;
   }
-  const out = {} as Record<ChannelId, number>;
   const total = ids.reduce((a, id) => a + spend[id], 0);
-  for (const id of ids) out[id] = spend[id] / total;
-  return out;
+  return Object.fromEntries(ids.map((id) => [id, spend[id] / total])) as Record<ChannelId, number>;
 }
 
-export function roundAlloc(budget: number, alloc: Record<ChannelId, number>) {
-  return Object.fromEntries(
-    CHANNELS.map((c) => [c.id, Math.round((budget * alloc[c.id]) / 1000) * 1000]),
-  ) as Record<ChannelId, number>;
+/** Диапазон прогноза: «180–240» */
+export function range(n: number, fmt: (x: number) => string = num) {
+  const r = (x: number) => (x >= 1000 ? Math.round(x / 100) * 100 : x >= 100 ? Math.round(x / 10) * 10 : x >= 10 ? Math.round(x) : Math.max(1, Math.round(x)));
+  return `${fmt(r(n * (1 - SPREAD)))}–${fmt(r(n * (1 + SPREAD)))}`;
 }

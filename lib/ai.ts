@@ -1,0 +1,134 @@
+// Только для сервера. Клиент к LLM по OpenAI-совместимому API
+// (OpenRouter, OpenAI, Groq, Together, локальные и т.п.).
+//
+// Переменные окружения:
+//   AI_API_KEY   — ключ провайдера (без него работает встроенный сценарный режим)
+//   AI_BASE_URL  — по умолчанию https://openrouter.ai/api/v1
+//   AI_MODEL     — по умолчанию openai/gpt-4o-mini
+
+export const aiEnabled = () => Boolean(process.env.AI_API_KEY);
+
+const base = () => (process.env.AI_BASE_URL || "https://openrouter.ai/api/v1").replace(/\/$/, "");
+const model = () => process.env.AI_MODEL || "openai/gpt-4o-mini";
+
+export interface Msg {
+  role: "system" | "user" | "assistant";
+  content: string;
+}
+
+export interface ToolDef {
+  name: string;
+  description: string;
+  parameters: Record<string, unknown>;
+}
+
+function headers() {
+  return {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${process.env.AI_API_KEY}`,
+    "HTTP-Referer": "https://addwise.app",
+    "X-Title": "Addwise",
+  };
+}
+
+async function post(body: Record<string, unknown>, signal?: AbortSignal) {
+  return fetch(`${base()}/chat/completions`, { method: "POST", headers: headers(), body: JSON.stringify({ model: model(), ...body }), signal });
+}
+
+/** Запрос, который должен вернуть JSON-объект. */
+export async function completeJSON<T>(messages: Msg[], temperature = 0.7): Promise<T> {
+  let res = await post({ messages, temperature, response_format: { type: "json_object" } });
+  // некоторые провайдеры не поддерживают response_format
+  if (res.status === 400) res = await post({ messages, temperature });
+  if (!res.ok) throw new Error(`LLM ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  const data = await res.json();
+  const text: string = data?.choices?.[0]?.message?.content ?? "";
+  return parseJSON<T>(text);
+}
+
+export function parseJSON<T>(text: string): T {
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start < 0 || end < start) throw new Error("LLM вернул не JSON");
+  return JSON.parse(text.slice(start, end + 1)) as T;
+}
+
+export type ChatEvent = { type: "text"; delta: string } | { type: "tool"; name: string; args: unknown } | { type: "error"; message: string } | { type: "done" };
+
+/** Стриминг ответа с инструментами. Отдаёт события по одному. */
+export async function* streamChat(messages: Msg[], tools: ToolDef[], signal?: AbortSignal): AsyncGenerator<ChatEvent> {
+  const res = await post(
+    {
+      messages,
+      stream: true,
+      temperature: 0.6,
+      tools: tools.map((t) => ({ type: "function", function: t })),
+    },
+    signal,
+  );
+  if (!res.ok || !res.body) {
+    yield { type: "error", message: `LLM ${res.status}: ${(await res.text()).slice(0, 300)}` };
+    return;
+  }
+  const calls: { name: string; args: string }[] = [];
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let nl: number;
+    while ((nl = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, nl).trim();
+      buf = buf.slice(nl + 1);
+      if (!line.startsWith("data:")) continue;
+      const payload = line.slice(5).trim();
+      if (payload === "[DONE]") continue;
+      let json: { choices?: { delta?: { content?: string; tool_calls?: { index?: number; function?: { name?: string; arguments?: string } }[] } }[] };
+      try {
+        json = JSON.parse(payload);
+      } catch {
+        continue;
+      }
+      const delta = json.choices?.[0]?.delta;
+      if (!delta) continue;
+      if (delta.content) yield { type: "text", delta: delta.content };
+      for (const tc of delta.tool_calls ?? []) {
+        const i = tc.index ?? 0;
+        calls[i] ??= { name: "", args: "" };
+        if (tc.function?.name) calls[i].name += tc.function.name;
+        if (tc.function?.arguments) calls[i].args += tc.function.arguments;
+      }
+    }
+  }
+  for (const c of calls) {
+    if (!c?.name) continue;
+    let args: unknown = {};
+    try {
+      args = c.args ? JSON.parse(c.args) : {};
+    } catch {
+      continue;
+    }
+    yield { type: "tool", name: c.name, args };
+  }
+  yield { type: "done" };
+}
+
+/** Превращает поток событий в NDJSON-ответ. */
+export function ndjson(gen: AsyncGenerator<ChatEvent>) {
+  const enc = new TextEncoder();
+  const stream = new ReadableStream<Uint8Array>({
+    async pull(ctrl) {
+      try {
+        const { value, done } = await gen.next();
+        if (done) return ctrl.close();
+        ctrl.enqueue(enc.encode(JSON.stringify(value) + "\n"));
+      } catch (e) {
+        ctrl.enqueue(enc.encode(JSON.stringify({ type: "error", message: String(e) }) + "\n"));
+        ctrl.close();
+      }
+    },
+  });
+  return new Response(stream, { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-cache" } });
+}

@@ -6,6 +6,13 @@ import { useEffect, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { CH, type ChannelId, type CreativeStatus } from "@/lib/data";
 import { cn } from "@/lib/format";
 
+export function initials(name: string) {
+  const caps = name.match(/[A-ZА-ЯЁ]/g);
+  if (caps && caps.length >= 2) return caps.slice(0, 2).join("");
+  const words = name.trim().split(/\s+/);
+  return (words.length > 1 ? words[0][0] + words[1][0] : name.slice(0, 2)).toUpperCase();
+}
+
 export function Logo({ size = 28, withText = true }: { size?: number; withText?: boolean }) {
   return (
     <div className="flex items-center gap-2.5">
@@ -210,12 +217,10 @@ export function AiAvatar({ size = 30, thinking }: { size?: number; thinking?: bo
 }
 
 export const STATUS_META: Record<CreativeStatus, { label: string; tone: "good" | "brand" | "warn" | "neutral" | "dark" }> = {
-  best: { label: "Лучший", tone: "good" },
-  active: { label: "Активен", tone: "brand" },
-  test: { label: "A/B-тест", tone: "warn" },
-  moderation: { label: "На модерации", tone: "warn" },
-  paused: { label: "Остановлен", tone: "neutral" },
   draft: { label: "Черновик", tone: "neutral" },
+  review: { label: "На проверке", tone: "warn" },
+  active: { label: "Активен", tone: "good" },
+  paused: { label: "Остановлен", tone: "neutral" },
 };
 
 export function Counter({ value, format }: { value: number; format?: (n: number) => string }) {

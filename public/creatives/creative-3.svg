@@ -2,11 +2,7 @@
 <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0F172A"/><stop offset="1" stop-color="#DB2777"/></linearGradient>
 <pattern id="p" width="48" height="48" patternUnits="userSpaceOnUse"><path d="M48 0H0V48" fill="none" stroke="white" stroke-opacity=".08" stroke-width="2"/></pattern></defs>
 <rect width="1080" height="1920" fill="url(#g)"/><rect width="1080" height="1920" fill="url(#p)"/>
-<circle cx="918" cy="346" r="302" fill="white" fill-opacity=".1"/>
-<circle cx="1026" cy="1728" r="238" fill="white" fill-opacity=".08"/>
-<g font-family="Inter, Arial, sans-serif" fill="white">
-<rect x="86" y="154" rx="32" width="259" height="73" fill="white" fill-opacity=".18"/>
-<text x="115" y="204" font-size="34" font-weight="700" letter-spacing="2">TEENDEV</text>
-<text y="911" font-size="63" font-weight="800"><tspan x="86" dy="0">POV: тебе 14</tspan><tspan x="86" dy="97">и ты сделал игру</tspan></text>
-<text x="86" y="1690" font-size="32" fill-opacity=".75">Заглушка · TikTok · замените на свою картинку</text>
-</g></svg>
+<circle cx="886" cy="384" r="324" fill="white" fill-opacity=".1"/>
+<circle cx="130" cy="1690" r="238" fill="white" fill-opacity=".08"/>
+<text x="540" y="960" text-anchor="middle" dominant-baseline="middle" font-family="Inter, Arial, sans-serif" font-size="54" font-weight="600" fill="white" fill-opacity=".7">Изображение 3</text>
+</svg>
