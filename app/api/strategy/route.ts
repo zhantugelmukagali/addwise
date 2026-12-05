@@ -17,10 +17,12 @@ export async function POST(req: Request) {
     return Response.json({ strategy: fbS, creatives: fbC, ai: false });
   }
   try {
-    const raw = await completeJSON<Record<string, unknown>>(strategyPrompt(profile, budget));
+    const raw = await completeJSON<Record<string, unknown>>(strategyPrompt(profile, budget), 0.7, 45_000);
     return Response.json({ strategy: cleanStrategy(raw, fbS), creatives: cleanCreatives(raw.creatives, fbC, 6), ai: true });
   } catch (e) {
+    // Модель не ответила вовремя или вернула мусор. Онбординг не должен падать:
+    // отдаём стратегию-заготовку, AI-директор уточнит её позже в чате.
     console.error("[strategy]", e);
-    return Response.json({ error: "Не получилось составить стратегию. Попробуйте ещё раз." }, { status: 502 });
+    return Response.json({ strategy: fbS, creatives: fbC, ai: false, fallback: true });
   }
 }

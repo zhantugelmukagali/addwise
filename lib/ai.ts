@@ -58,10 +58,13 @@ async function post(body: Record<string, unknown>, signal?: AbortSignal) {
 }
 
 /** Запрос, который должен вернуть JSON-объект. */
-export async function completeJSON<T>(messages: Msg[], temperature = 0.7): Promise<T> {
-  let res = await post({ messages, temperature, response_format: { type: "json_object" } });
+export async function completeJSON<T>(messages: Msg[], temperature = 0.7, timeoutMs = 50_000): Promise<T> {
+  // Vercel обрывает функцию по maxDuration (60 с) с ошибкой 504. Останавливаемся раньше,
+  // чтобы маршрут успел вернуть понятную ошибку или запасной вариант.
+  const signal = AbortSignal.timeout(timeoutMs);
+  let res = await post({ messages, temperature, response_format: { type: "json_object" } }, signal);
   // некоторые провайдеры не поддерживают response_format
-  if (res.status === 400) res = await post({ messages, temperature });
+  if (res.status === 400) res = await post({ messages, temperature }, signal);
   if (!res.ok) throw new Error(`LLM ${res.status}: ${(await res.text()).slice(0, 300)}`);
   const data = await res.json();
   const text: string = data?.choices?.[0]?.message?.content ?? "";
