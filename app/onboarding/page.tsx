@@ -25,7 +25,6 @@ const Q = [
   "Какой результат главный?",
   "Кому и где продаём?",
   "Сколько готовы тратить в месяц?",
-  "Подключите рекламные кабинеты",
 ];
 
 export default function Onboarding() {
@@ -62,7 +61,7 @@ export default function Onboarding() {
     }
   };
 
-  const canNext = [p.name.trim().length > 1 && p.about.trim().length > 10, p.products.length > 0 && p.price > 0, !!p.goal, p.audience.length > 0, budget >= 100_000, p.connected.length > 0][step];
+  const canNext = [p.name.trim().length > 1 && p.about.trim().length > 10, p.products.length > 0 && p.price > 0, !!p.goal, p.audience.length > 0, budget >= 100_000][step];
 
   if (phase === "building") return <Building />;
   if (phase === "done" && result)

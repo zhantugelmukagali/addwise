@@ -32,7 +32,7 @@ export default function DashboardPage() {
   const checks = [
     { label: "Стратегия", value: s.strategy ? "Готова" : "Нет", ok: !!s.strategy, href: "/plan" },
     { label: "Креативы", value: `${s.creatives.length} шт.`, ok: s.creatives.length > 0, href: "/creatives" },
-    { label: "Каналы", value: `${s.profile.connected.length} из ${CHANNELS.length}`, ok: s.profile.connected.length > 0, href: "/plan" },
+    { label: "Meta", value: s.meta ? "Подключена" : "Не подключена", ok: !!s.meta, href: "/targeting" },
     { label: "Бюджет", value: `${tenge(s.budget)} / мес`, ok: true, href: "/budget" },
   ];
 

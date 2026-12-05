@@ -343,3 +343,25 @@ export interface TargetPlan {
 }
 
 export const TARGET_COST = 10;
+
+// ---------- Подключение Meta ----------
+
+export interface MetaConnection {
+  user: string;
+  business: { id: string; name: string };
+  adAccount: { id: string; name: string; currency: string; timezone: string };
+  page: { id: string; name: string };
+  instagram: { id: string; username: string } | null;
+  pixel: { id: string; name: string } | null;
+  connectedAt: number;
+}
+
+/** Права, которые запрашивает Addwise у Meta, и что они дают. */
+export const META_PERMISSIONS = [
+  { scope: "ads_management", title: "Управление рекламой", body: "Создавать кампании, менять бюджеты и ставки, включать и выключать объявления" },
+  { scope: "ads_read", title: "Статистика рекламы", body: "Видеть расход, клики и заявки, чтобы принимать решения" },
+  { scope: "leads_retrieval", title: "Заявки из лид-форм", body: "Забирать заявки и сразу отправлять их вам" },
+  { scope: "pages_show_list", title: "Список страниц", body: "Выбрать страницу, от имени которой идёт реклама" },
+  { scope: "instagram_basic", title: "Профиль Instagram", body: "Показывать рекламу от имени вашего Instagram" },
+  { scope: "business_management", title: "Бизнес-портфолио", body: "Найти рекламные аккаунты и пиксели вашей компании" },
+];

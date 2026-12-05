@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { DEFAULT_BUDGET, DEFAULT_PROFILE, nextImage, type AudiencePack, type CalendarPost, type ChannelId, type CompetitorReport, type Creative, type GenJob, type LedgerEntry, type PlanId, type Profile, type Strategy, type TargetPlan } from "./data";
+import { DEFAULT_BUDGET, DEFAULT_PROFILE, nextImage, type AudiencePack, type CalendarPost, type ChannelId, type CompetitorReport, type Creative, type GenJob, type LedgerEntry, type MetaConnection, type PlanId, type Profile, type Strategy, type TargetPlan } from "./data";
 import { optimize } from "./model";
 import type { ChatMessage } from "./director";
 
@@ -33,6 +33,7 @@ interface State {
   competitors: CompetitorReport | null;
   calendar: CalendarPost[] | null;
   target: TargetPlan | null;
+  meta: MetaConnection | null;
 }
 
 export interface PaywallState {
@@ -61,6 +62,7 @@ const DEFAULT_STATE: State = {
   competitors: null,
   calendar: null,
   target: null,
+  meta: null,
 };
 
 interface Ctx extends State {
